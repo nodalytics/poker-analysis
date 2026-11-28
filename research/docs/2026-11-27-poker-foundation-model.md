@@ -183,6 +183,21 @@ models can read, about 2% of the uncertainty of their next action at 20 hands an
 use it from the first few hands, and the hybrid's attention adds the exact recall within a hand. **The hybrid is the
 backbone for the next stages** (longer histories, the leak report, and RLGF's DPO stage).
 
+## Reading the opponent inside nm25 (pre-registered 2026-11-28)
+
+The playing models since nm25 each fixed one weakness and gave something back (nm46-nm50, none ahead of nm25 head to
+head). The other route: keep nm25 and let a read of the player in front of it move its decisions, starting where the
+bluff test found money. `scripts/ninemax_read.py`, stage 1: after the flop, with a weak hand (strength below 0.4),
+nm25's bet and raise logits (not the all-in) move by k (logit f_opp − logit f_ref), with f_opp the opponents' fold rate
+facing a bet after the flop, counted on 4,000 separate calibration deals, and f_ref nm25's own copies' (the rate nm25
+is tuned to). k = 1. Opponents: reg, tag, maniac, station, the partner's five (bluffer, jammer, raise3x, raise5x,
+raise8x), the five archetypes and 20 generated styles (seed 2026); 10,000 deals x 9 seatings each, nm25 with and
+without the read on the same deals; a placebo read uses a different opponent's fold rate (drawn at random).
+
+**Rule:** kept if the mean over the opponents of (read − nm25) has its 95% interval above 0, the placebo's interval
+does not lie above 0, and no opponent is worse than −1.0 bb/100. Stage 2 (only if kept) replaces the count with the
+Mamba-attention hybrid reading the hands as they are played.
+
 **Then: deviation from a reference and leak reports.** Replay HandHQ spots into the 6-max cash engine and
 score each human decision against nm28's policy and values: the deviation (where they differ, and by how much) and its
 cost (the expected value lost against nm28's choice), summed per player by spot type as a leak report.
