@@ -201,11 +201,11 @@ the raise3x/5x/8x players are calibrated on the table's menu (their own menus ca
 play as the regular), and an opponent facing fewer than 50 bets after the flop in calibration (the jammer: 0) gets no
 read.
 
-**Stage 1 result (2026-11-28): not kept.** Mean over the 34 opponents of (read − nm25) **+0.00 bb/100
-[−0.16, +0.16]**; placebo −0.06 [−0.21, +0.10]; worst −0.72 (the station). nm25's copies fold to a bet after the flop
-0.37 of the time; the opponents from 0.29 (the nit) to 0.67 (style11), so the read moved nm25's weak-hand bets by
+**Stage 1 result (2026-11-28): not kept.** Mean over the 32 opponents of (read − nm25) **+0.00 bb/100
+[−0.16, +0.16]**; placebo −0.06 [−0.21, +0.10]; worst −0.72 (the station archetype). nm25's copies fold to a bet after the flop
+0.39 of the time; the opponents from 0.29 (the nit) to 0.67 (style11), so the read moved nm25's weak-hand bets by
 −0.45 to +1.18 in log-odds, and won nothing on any of them (the largest, +0.90 [+0.04, +1.75] against style03, is one of
-34). A precise zero, not a lack of power: the interval is ±0.16. Stage 2 (the hybrid as the read) is not run on this
+32; the archetypes "station" and "maniac" share the rule players' names and replaced them, so 32, not 34). A precise zero, not a lack of power: the interval is ±0.16. Stage 2 (the hybrid as the read) is not run on this
 rule. Why the HandHQ result does not carry over, as far as it can be told: the bluff test valued a pure bluff with a
 hand that never wins against people whose fold rates vary widely; here the shift moves every weak hand's bet
 (some with equity), against opponents built from nm25 itself (the styles) or simple rules, and nm25's bluffing is
