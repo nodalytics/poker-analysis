@@ -53,7 +53,8 @@ def load_model(model_dir, dev="cuda"):
     if g["arch"] == "gpt":
         model = GPT(len(VOCAB), g["d"], g["layers"], g["heads"], g["ctx"])
     else:
-        model = MambaLM(len(VOCAB), g["d"], g["layers"], g["heads"], g["attn_every"] if g["arch"] == "hybrid" else 0)
+        model = MambaLM(len(VOCAB), g["d"], g["layers"], g["heads"], g["attn_every"] if g["arch"] == "hybrid" else 0,
+                        g.get("mamba", 1), g.get("d_state", 16), g.get("expand", 2))  # fmt: skip
     model.load_state_dict(ck["model"])
     return model.to(dev).eval(), g
 

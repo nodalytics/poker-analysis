@@ -70,11 +70,17 @@ class GPT(nn.Module):
 class MambaBlock(nn.Module):
     """A pre-norm residual Mamba layer (mamba_ssm: the selective state-space scan, linear in the sequence)."""
 
-    def __init__(self, d):
+    def __init__(self, d, version=1, d_state=16, expand=2):
         super().__init__()
-        from mamba_ssm import Mamba
+        if version == 2:  # Mamba-2: the state-space duality form, a larger state at the same cost
+            from mamba_ssm import Mamba2
 
-        self.ln, self.m = nn.LayerNorm(d), Mamba(d_model=d, d_state=16, d_conv=4, expand=2)
+            self.m = Mamba2(d_model=d, d_state=d_state, d_conv=4, expand=expand, headdim=64)
+        else:
+            from mamba_ssm import Mamba
+
+            self.m = Mamba(d_model=d, d_state=d_state, d_conv=4, expand=expand)
+        self.ln = nn.LayerNorm(d)
 
     def forward(self, x):
         return x + self.m(self.ln(x))
@@ -84,11 +90,12 @@ class MambaLM(nn.Module):
     """arch mamba: Mamba layers only (order comes from the recurrence: no position embedding); arch hybrid: every
     attn_every-th layer a causal attention block instead (exact recall within the context, as Jamba mixes them)."""
 
-    def __init__(self, vocab, d=512, layers=16, heads=8, attn_every=0):
+    def __init__(self, vocab, d=512, layers=16, heads=8, attn_every=0, version=1, d_state=16, expand=2):
         super().__init__()
         self.tok = nn.Embedding(vocab, d)
         self.blocks = nn.ModuleList(
-            Block(d, heads) if attn_every and (k + 1) % attn_every == 0 else MambaBlock(d) for k in range(layers)
+            Block(d, heads) if attn_every and (k + 1) % attn_every == 0 else MambaBlock(d, version, d_state, expand)
+            for k in range(layers)
         )
         self.ln = nn.LayerNorm(d)
 
@@ -257,6 +264,10 @@ def main():
     ap.add_argument("--mix", default="self:0.4,human:0.5,pluribus:0.1")
     ap.add_argument("--arch", choices=("gpt", "mamba", "hybrid"), default="gpt")
     ap.add_argument("--attn-every", type=int, default=4, help="hybrid: an attention layer every this many layers")
+    ap.add_argument("--mamba", type=int, choices=(1, 2), default=1, help="Mamba (1) or Mamba-2 (2) layers")
+    ap.add_argument("--d-state", type=int, default=16, help="the state-space memory per channel")
+    ap.add_argument("--expand", type=int, default=2)
+    ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--d", type=int, default=512)
     ap.add_argument("--layers", type=int, default=8)
     ap.add_argument("--heads", type=int, default=8)
@@ -269,14 +280,15 @@ def main():
     ap.add_argument("--rescore", action="store_true", help="score out/model.pt on the held-out data into rescore.json")
     a = ap.parse_args()
     dev = "cuda"
-    torch.manual_seed(1)
+    torch.manual_seed(a.seed)
     mix = {k: float(v) for k, v in (x.split(":") for x in a.mix.split(","))}
-    data = Data(a.data, mix, a.ctx, a.val_tokens)
+    data = Data(a.data, mix, a.ctx, a.val_tokens, seed=a.seed)
     tab = count_model(data)
     if a.arch == "gpt":
         model = GPT(len(VOCAB), a.d, a.layers, a.heads, a.ctx).to(dev)
     else:
-        model = MambaLM(len(VOCAB), a.d, a.layers, a.heads, a.attn_every if a.arch == "hybrid" else 0).to(dev)
+        model = MambaLM(len(VOCAB), a.d, a.layers, a.heads, a.attn_every if a.arch == "hybrid" else 0, a.mamba,
+                        a.d_state, a.expand).to(dev)  # fmt: skip
     nparam = sum(p.numel() for p in model.parameters())
     if a.rescore:
         model.load_state_dict(torch.load(os.path.join(a.out, "model.pt"), map_location=dev)["model"])
@@ -303,6 +315,12 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     log = open(os.path.join(a.out, "train.log"), "a", buffering=1)
     log.write(f"{nparam / 1e6:.1f} M parameters, {steps} steps of {a.batch} x {a.ctx} tokens, sources {data.names}\n")
+    # compile the kernels (Mamba-2's Triton, attention's) before the clock starts: one forward and backward, no step
+    x, y = data.batch(a.batch, dev)
+    with torch.autocast("cuda", dtype=torch.bfloat16):
+        F.cross_entropy(model(x).float().view(-1, len(VOCAB)), y.reshape(-1)).backward()
+    opt.zero_grad(set_to_none=True)
+    torch.cuda.synchronize()
     t0 = time.time()
     res = {}
     for step in range(1, steps + 1):

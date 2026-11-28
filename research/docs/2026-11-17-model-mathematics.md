@@ -374,3 +374,140 @@ game, ±0.15-0.17), where played.
 nm25 is the champion (Kestrel's default) over nm26 and nm27 because they tie it on the ladder and nm26 left a larger
 hole for the exploiter (+1.1 against +0.2). The road from nm12 (−1.1) to nm25 (+0.96) is about 2 bb/100: the ante,
 NeuRD's larger $\beta_N$ and more entropy did most of it; buckets, longer training and shorter stacks did not.
+
+## 12. Sequence models: the foundation model, Mamba and the opponent read
+
+The networks above see one decision's features. The foundation model (`fm_train.py`; `2026-11-27-poker-foundation-model.md`)
+reads whole hands, and a player's hands one after another, as a sequence of tokens, and is trained to predict the next.
+
+### 12.1 Tokens and the objective
+
+A hand is a token sequence $t_1, \dots, t_T$ over a vocabulary $V$ ($|V| = 188$, `poker_tokens.py`): the source, the
+table, each seat's position and stack (and `FOCUS` on the seat a player sequence follows), then every action as a
+position token followed by an action token (fold, check, call, a size bucket, all-in), the board cards, and the cards
+shown. A model $p_\theta$ factorises the sequence left to right,
+
+$$p_\theta(t_1, \dots, t_T) = \prod_{j=1}^{T} p_\theta(t_j \mid t_{<j}),$$
+
+and training minimises the cross-entropy in bits a token,
+
+$$\mathcal{L}(\theta) = -\frac{1}{T}\sum_{j=1}^{T}\log_2 p_\theta(t_j \mid t_{<j}).$$
+
+The scores are this average restricted to a class of tokens: **bits an action** (the positions $j$ where $t_j$ is an
+action and $t_{j-1}$ a position token), **bits a revealed card** (cards after `REVEAL`; guessing at random costs
+$\log_2(52 - \text{seen})$, about 5.45). A count model $c(t_j \mid t_{j-1}, \text{street})$ gives the floor of what
+nothing but the previous token and the street predicts (2.09 bits an action on HandHQ).
+
+### 12.2 A layer of attention (the transformer)
+
+With $h_j \in \mathbb{R}^d$ the token's state, a causal attention layer mixes every earlier position:
+
+$$o_j = \sum_{i \le j} \frac{\exp(q_j^\top k_i/\sqrt{d_h})}{\sum_{i' \le j}\exp(q_j^\top k_{i'}/\sqrt{d_h})}\, v_i, \qquad q = W_q h,\ k = W_k h,\ v = W_v h,$$
+
+per head, then a position-wise MLP; residual connections and layer norm around both. Cost $O(T^2 d)$ in time, and
+exact recall: any earlier token can be read back. Positions come from a learned embedding of $j$ (so the context is
+capped, here 2,048).
+
+### 12.3 A state-space layer (Mamba)
+
+A linear state-space model maps an input signal $x(t)$ to $y(t)$ through a hidden state $s(t) \in \mathbb{R}^N$:
+
+$$\dot s(t) = A\, s(t) + B\, x(t), \qquad y(t) = C\, s(t).$$
+
+Discretised with step $\Delta$ by zero-order hold, for a diagonal $A$:
+
+$$\bar A = \exp(\Delta A), \qquad \bar B = (\Delta A)^{-1}(\exp(\Delta A) - I)\,\Delta B \approx \Delta B,$$
+
+$$s_j = \bar A\, s_{j-1} + \bar B\, x_j, \qquad y_j = C\, s_j.$$
+
+Unrolled, $y_j = \sum_{i \le j} C\, \bar A^{\,j-i}\, \bar B\, x_i$: every earlier input, weighted by a decay
+$\bar A^{\,j-i}$. With fixed $(\Delta, B, C)$ this is a convolution and cannot choose what to keep. **Mamba makes them
+functions of the input** (the *selective* SSM; Gu and Dao 2023):
+
+$$\Delta_j = \mathrm{softplus}(W_\Delta x_j + b_\Delta), \qquad B_j = W_B x_j, \qquad C_j = W_C x_j,$$
+
+$$s_j = \exp(\Delta_j A)\, s_{j-1} + \Delta_j B_j\, x_j, \qquad y_j = C_j\, s_j + D\, x_j,$$
+
+per channel of $x$ (the layer's inner width $E d$, $E$ = `expand` = 2), with a state of size $N$ (`d_state`) per
+channel. A large $\Delta_j$ resets the state towards the current input (a token that matters: a raise, a showdown);
+a small one lets it pass unchanged (a fold that changes nothing). Around the scan: a projection of $h_j$ to $x_j$ and a
+gate $z_j$, a short causal convolution (width 4) on $x$, and $\mathrm{out}_j = W_o\,(y_j \odot \mathrm{SiLU}(z_j))$.
+
+The cost is $O(T\,E d\,N)$ in time, linear in the sequence, and $O(E d\, N)$ memory at inference whatever the length:
+the whole history is carried in $s_j$. That is the property the opponent model wants (a player's hundreds of hands),
+and the limit: recall is lossy, everything must fit into $s$.
+
+No position embedding is used: order is in the recurrence itself.
+
+### 12.4 Mamba-2: the same recurrence as masked attention
+
+Mamba-2 (Dao and Gu 2024) restricts $A$ to a scalar per head, $A = a\, I$ with $a < 0$, so the decay is one number a
+step, $\alpha_j = \exp(\Delta_j a) \in (0, 1)$. Then
+
+$$y_j = \sum_{i \le j} \Big(\prod_{m=i+1}^{j} \alpha_m\Big)\,(C_j^\top B_i)\, \Delta_i\, x_i,$$
+
+which is the attention form $y = (L \odot C B^\top)\,(\Delta x)$ with a causal *decay mask*
+$L_{ji} = \prod_{m=i+1}^{j}\alpha_m$ in place of the softmax (the state-space duality). The sum can be computed in
+blocks: attention-like matrix products inside a block, the recurrence between blocks. Matrix units do the work, so a
+much larger state ($N$ = 64 to 256 instead of 16) costs little. On the lab's 3090 it ran 2.3 times the steps of
+Mamba-1 in the same three minutes (8,452 against 3,622; 0.648 against 0.796 bits a token, one seed).
+
+### 12.5 The hybrid
+
+Layers $k = 1, \dots, L$ are Mamba layers except every $r$-th (`--attn-every r`), which is causal attention:
+
+$$h^{(k)} = h^{(k-1)} + \begin{cases} \mathrm{Attn}(\mathrm{LN}(h^{(k-1)})) + \mathrm{MLP}(\cdot) & k \equiv 0 \pmod r \\ \mathrm{Mamba}(\mathrm{LN}(h^{(k-1)})) & \text{otherwise} \end{cases}$$
+
+The state-space layers carry the long history cheaply; the attention layers give exact recall inside the context
+(the pot, the line of the current hand). The output is tied to the token embedding: $p_\theta(\cdot \mid t_{<j}) =
+\mathrm{softmax}(E\, \mathrm{LN}(h^{(L)}_j))$.
+
+### 12.6 The paired history test
+
+For a held-out player sequence $s$ with a target hand $H_s$ (the hand at index $L$) and the focus player's action
+positions $\mathcal{J}_s$ in it, three contexts: the player's own $L$ earlier hands $O_s$, $L$ hands drawn at random from
+other sequences $R_s$, and none. Per action, the paired difference in bits
+
+$$\delta_j = -\log_2 p_\theta(t_j \mid O_s, H_{s,<j}) + \log_2 p_\theta(t_j \mid R_s, H_{s,<j}), \qquad j \in \mathcal{J}_s,$$
+
+is averaged over all actions, $\bar\delta$, with standard error $\mathrm{sd}(\delta)/\sqrt{n}$. The target is the same in both
+arms, so the hands' make-up cancels (the unpaired comparison by position did not: a 20th hand of a sequence is a
+short hand more often than a random one). $\bar\delta < 0$: the player's own history predicts their action better than
+history of the same length from anyone. Measured: attention $-0.019 \pm 0.005$, Mamba $-0.022 \pm 0.004$, hybrid
+$-0.028 \pm 0.004$ at $L = 20$.
+
+### 12.7 What a fold rate is worth (the bluff test)
+
+A bluff of $b$ into a pot $P_0$ with a hand that never wins wins $P_0$ when the opponent folds and loses $b$ otherwise:
+
+$$\mathrm{EV}(\text{bluff}) = f P_0 - (1 - f)\, b > 0 \iff f > f^\ast = \frac{b}{P_0 + b}.$$
+
+A rule bluffs when its estimate $\hat f > f^\ast$; its result on a spot is $G = \mathbb{1}[\hat f > f^\ast]\,(F P_0 - (1-F)\,b)$
+with $F \in \{0, 1\}$ what the player did. The player's estimate shrinks their offset from the population rate
+$\bar f_c$ of the spot's cell $c$ (stake, street, size bucket) with $m$ pseudo-spots:
+
+$$\hat f_{\text{player}} = \bar f_c + \frac{\sum_{\text{earlier hands}}(F - \bar f_{c'})}{n_{\text{earlier}} + m}.$$
+
+The value of the history is $\mathbb{E}[G_{\text{player}} - G_{\text{population}}]$ per spot, with a bootstrap over players
+(+3.78 bb per 100 spots [+3.45, +4.13]; placebo with players shuffled −0.63).
+
+### 12.8 The read inside nm25
+
+nm25's logits $z_a$ for the bet and raise sizes (not the all-in), after the flop with a weak hand ($\mathrm{st} < 0.4$),
+move by
+
+$$z_a \leftarrow z_a + k\,\big(\mathrm{logit}\, \hat f_{\text{opp}} - \mathrm{logit}\, f_{\text{ref}}\big),$$
+
+with $f_{\text{ref}}$ the fold rate of nm25's own copies, the rate its bluffs are tuned to. In log-odds terms the bluff
+frequency's odds are multiplied by $(\hat f_{\text{opp}}/(1-\hat f_{\text{opp}}))^k / (f_{\text{ref}}/(1-f_{\text{ref}}))^k$:
+against a player who folds as nm25 does nothing changes. Stage 2 replaces $\hat f_{\text{opp}}$ by the hybrid's
+predicted probability of a fold.
+
+### 12.9 A fixed budget, and keeping noise (autoresearch)
+
+Under a wall-clock budget $\tau$, a change is judged by the score $S(\theta_\tau)$ the model reaches in $\tau$, so faster
+code counts as better. The learning rate follows the elapsed share $u = t/\tau$: $\eta(u) = \eta_0 \min(u/0.02, 1)\,
+\tfrac12(1 + \cos \pi u)$. With the score's run-to-run noise $\sigma$ (measured from repeated runs of the same code),
+a change is kept if $S_{\text{new}} < S_{\text{best}} - 2\sigma$, then confirmed on data the loop never scores. With $N$
+attempts and a one-sided false keep rate $\alpha \approx 0.025$, about $N\alpha$ survive the first test and
+$N\alpha^2$ the second.
