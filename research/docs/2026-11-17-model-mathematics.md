@@ -365,8 +365,11 @@ game, ±0.15-0.17), where played.
 | nm30 | PKO, conserved bounty equity | 110 | NeuRD 4 | 0.04 | same | 8 | nm29 | the corrected reward | |
 | nm45 | ante, short 0.5 | 101 | NeuRD 4 | 0.04 | + league 0.15, PFSP, 8 frozen, archetype styles | 6 | nm25 | the league on fixed seating | not adopted: station −16.5 [−17.2, −15.8] |
 | nm46 | ante, short 0.5 | 101 | NeuRD 4 | 0.04 | maniac ×2, tag, station, reg; 0.6; exploiter 0.35, reset 45 min | 6 | nm25 | an aggressive pool (by hand, checks after) | passed nm45's checks; exploiter +1.10 |
-| nm47 | same as nm46 | 101 | NeuRD 4 | 0.04 | same as nm46 | 6 | nm25 | nm46's recipe, pre-registered | running |
-| nm48 | ante, short 0.5, **`wide` menu** | 105 | NeuRD 4 | 0.04 | nm25's | 6 | nm25 (remapped) | bet sizing A: 8 moves | queued after nm47 |
+| nm47 | same as nm46 | 101 | NeuRD 4 | 0.04 | same as nm46 | 6 | nm25 | nm46's recipe, pre-registered | not adopted: no-harm inconclusive (−0.39), styles −0.14 |
+| nm48 | ante, short 0.5, **`wide` menu** | 105 | NeuRD 4 | 0.04 | nm25's | 6 | nm25 (remapped) | bet sizing A: 8 moves | not adopted: styles worst −2.63, raise-any breaks even |
+| nm49 | ante, short 0.5 | 101 | NeuRD 4 | 0.04 | nm25's + bluffer ×2, jammer ×2, raise3x/5x ×2, raise8x | 6 | nm49 from nm25 | the partner's pool | not adopted: station −13.3 (the pool's players all beaten more) |
+| nm50 | ante, short 0.5, **size head**, `size8` | 101 | NeuRD 4 | 0.04 | nm25's | 6 | nm25 (distilled size head) | bet sizing B | not adopted: no-harm −1.30, station −13.0, exploiter +3 |
+| nm51 | as nm49 | 101 | NeuRD 4 | 0.04 | nm49's + station ×2 (3 of 16) | 6 | nm49 | the station's share restored | queued after nm50 |
 
 nm25 is the champion (Kestrel's default) over nm26 and nm27 because they tie it on the ladder and nm26 left a larger
 hole for the exploiter (+1.1 against +0.2). The road from nm12 (−1.1) to nm25 (+0.96) is about 2 bb/100: the ante,

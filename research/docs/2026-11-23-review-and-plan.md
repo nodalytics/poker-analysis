@@ -368,6 +368,21 @@ Kestrel 0.4.1 deployed on the lab with practice matches between models, with or 
   deals at −0.39 bb/100: not shown to be not behind nm25) and styles (mean −0.14 against nm25, needs at least 0); it
   passed other players, bluffers and the exploiter (+1.1, limit +1.25). With nm46's 200,000-deal −0.14, the recipe is a
   shade behind nm25 head to head. nm25 stays the default.
+- [x] nm48 (bet sizing A, the `wide` menu): **not adopted** (2026-11-28). Failed styles (worst −2.63, limit −2.0)
+  and bluffs (an any-two-cards open to 3.5bb broke even, −0.2 [−0.7, +0.3]: it folds too often to big opens); passed
+  no-harm (+0.10), other players (station +0.94), the exploiter (+0.9). Its sizes give away less (eta² 0.014 against
+  nm25's 0.022).
+- [x] nm49 (nm25's pool plus the partner's 9 aggressive and odd-sized players): **not adopted** (2026-11-28). Beat
+  every partner player by more than nm25 (bluffer +16.65 [+15.78, +17.52], jammer +1.40, raise5x +0.95, raise8x +0.73),
+  no-harm level (−0.03), styles (mean +0.15, worst −1.67), bluffs and the exploiter (+0.5, +0.4) passed; **failed the
+  station, −13.28 [−13.98, −12.57]**.
+- [x] nm50 (bet sizing B, the size head): **not adopted** (2026-11-28). No-harm −1.30 after 20,000 deals, tag −2.59,
+  **station −13.04**, styles mean −0.76 (worst −3.15), exploiter +2.3 to +3.4 (limit 1.25); only bluffs passed.
+  Continuous sizing trained 6 hours this way plays worse than nm25's three sizes.
+- [ ] **The station.** nm45 −16.5, nm49 −13.3 and nm50 −13.0 against the calling station, nm47 +0.3 and nm48 +0.9;
+  nm50 trained on nm25's own pool (the station 1 of 5), so the station's share cannot be the whole cause (nm51 still
+  tests it: nm49's pool with 3 stations of 16). No trainer code changed between nm48 and nm49. Next: measure where
+  nm49 and nm50 lose to the station (bluff frequency by street, thin value bets) against nm25.
 - [ ] nm46's exploiter check: the fourth seed (first three +1.0, +1.5, +0.9; limit +1.25).
 - [ ] Bet sizing, in this order (requested 2026-11-27: more sizes are harder for people to read and open strategies the
       network cannot play now):
