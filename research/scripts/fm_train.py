@@ -265,6 +265,7 @@ def main():
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--val-tokens", type=int, default=1_000_000)
     ap.add_argument("--eval-every", type=int, default=2000, help="steps")
+    ap.add_argument("--minutes", type=float, default=0, help="a wall-clock budget instead of --tokens (autoresearch)")
     ap.add_argument("--rescore", action="store_true", help="score out/model.pt on the held-out data into rescore.json")
     a = ap.parse_args()
     dev = "cuda"
@@ -286,7 +287,19 @@ def main():
         return
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, betas=(0.9, 0.95), weight_decay=0.1)
     steps = int(a.tokens // (a.batch * a.ctx))
-    sched = torch.optim.lr_scheduler.OneCycleLR(opt, a.lr, total_steps=steps, pct_start=0.02, anneal_strategy="cos")
+    if a.minutes:  # a fixed wall-clock budget: the learning rate follows the elapsed share of it (warm-up, cosine)
+        steps, budget = 10**9, a.minutes * 60.0
+
+        class Clock:
+            def step(self):
+                f = min((time.time() - t0) / budget, 1.0)
+                lr = a.lr * min(f / 0.02, 1.0) * 0.5 * (1 + math.cos(math.pi * f))
+                for gr in opt.param_groups:
+                    gr["lr"] = max(lr, a.lr * 1e-3)
+
+        sched = Clock()
+    else:
+        sched = torch.optim.lr_scheduler.OneCycleLR(opt, a.lr, total_steps=steps, pct_start=0.02, anneal_strategy="cos")
     os.makedirs(a.out, exist_ok=True)
     log = open(os.path.join(a.out, "train.log"), "a", buffering=1)
     log.write(f"{nparam / 1e6:.1f} M parameters, {steps} steps of {a.batch} x {a.ctx} tokens, sources {data.names}\n")
@@ -301,7 +314,10 @@ def main():
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         opt.step()
         sched.step()
-        if step % a.eval_every == 0 or step == steps:
+        out_of_time = bool(a.minutes) and time.time() - t0 >= a.minutes * 60.0
+        if out_of_time:
+            steps = step
+        if (not a.minutes and step % a.eval_every == 0) or step == steps:
             model.eval()
             res = {n: score(model, v, tab, dev, a.ctx) for n, v in data.val.items()}
             model.train()
@@ -310,6 +326,8 @@ def main():
                       f"bits | " + " | ".join(f"{n}: " + ", ".join(f"{k} {v:.3f}" for k, v in r.items()
                                                                  if isinstance(v, float)) for n, r in res.items()) + "\n")  # fmt: skip
             torch.save({"model": model.state_dict(), "args": vars(a), "step": step}, os.path.join(a.out, "model.pt"))
+        if out_of_time:
+            break
     json.dump({"parameters": nparam, "tokens": steps * a.batch * a.ctx, "sources": data.names, "mix": mix,
                "held_out": res, "seconds": round(time.time() - t0)}, open(os.path.join(a.out, "result.json"), "w"),
               indent=1)  # fmt: skip

@@ -439,6 +439,9 @@ Kestrel 0.4.1 deployed on the lab with practice matches between models, with or 
       (Libratus, Pluribus, DeepStack, ReBeL, Student of Games), with plain feed-forward networks. Stage 0: tokenizer and
       data; stage 1: a ~25 M model, scored on next-action log-loss against the current opponent models and on hidden
       cards against the belief network; stage 2: into search if it wins either.
+- [ ] **Autoresearch** (requested 2026-11-28; `2026-11-28-autoresearch.md`): design and loop A's scorer built
+      (`ar_fm_score.py`, `fm_train --minutes`). To do: measure the score's noise, the driver (who: Claude or a lab
+      model, the user's decision), loop B's recipe file.
 - [ ] **RLGF** (requested 2026-11-28; `2026-11-28-rlgf.md`): reinforcement learning from game feedback. Experiments in
       order: label quality by rollout count; a game reward model; an RLGF fine-tune of nm25 as a pipeline run; DPO of
       the foundation model on game pairs.

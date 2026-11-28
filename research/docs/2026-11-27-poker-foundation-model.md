@@ -196,7 +196,10 @@ without the read on the same deals; a placebo read uses a different opponent's f
 
 **Rule:** kept if the mean over the opponents of (read − nm25) has its 95% interval above 0, the placebo's interval
 does not lie above 0, and no opponent is worse than −1.0 bb/100. Stage 2 (only if kept) replaces the count with the
-Mamba-attention hybrid reading the hands as they are played.
+Mamba-attention hybrid reading the hands as they are played. Two settings fixed after a crash, before any match result:
+the raise3x/5x/8x players are calibrated on the table's menu (their own menus cannot be recorded; after the flop they
+play as the regular), and an opponent facing fewer than 50 bets after the flop in calibration (the jammer: 0) gets no
+read.
 
 **Then: deviation from a reference and leak reports.** Replay HandHQ spots into the 6-max cash engine and
 score each human decision against nm28's policy and values: the deviation (where they differ, and by how much) and its

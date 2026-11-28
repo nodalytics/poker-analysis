@@ -33,6 +33,7 @@ import torch
 import torch.nn as nn
 
 from ninemax_eval import load, setup
+import ninemax_selfplay
 from ninemax_selfplay import FEAT, board_of, context, duplicate, play
 from pipeline_opponents import Style, styles
 
@@ -61,6 +62,9 @@ def fold_rate(dealer, menu, hero, opp, n, dev):
     P = dealer.P
     bk, rk, cd = dealer.deal(n, cards=FEAT["texture"])
     pols = [hero] + [opp] * (P - 1)
+    # the raise3x/5x/8x players open on their own menus, which cannot be recorded beside the table's: calibrated on
+    # the table's menu (after the flop they play as the regular whatever their opens)
+    own = ninemax_selfplay.RULE_OWN_MENU.pop(opp, None) if isinstance(opp, str) else None
     _, rec = play(dealer, menu, pols, bk, rk, record=True, dev=dev, learner=None, ctx=context(n, P, dev),
                   board=board_of(cd, P, dev))  # fmt: skip
     folds = faced = 0
@@ -68,6 +72,8 @@ def fold_rate(dealer, menu, hero, opp, n, dev):
         m = (street > 0) & (i != 0) & legal[:, 0] & legal[:, 1]  # an opponent facing a bet after the flop
         faced += int(m.sum())
         folds += int((m & (a == 0)).sum())
+    if own:
+        ninemax_selfplay.RULE_OWN_MENU[opp] = own
     return folds / max(faced, 1), faced
 
 
@@ -85,6 +91,7 @@ def main():
     ap.add_argument("--k", type=float, default=1.0)
     ap.add_argument("--thr", type=float, default=0.4)
     ap.add_argument("--calib", type=int, default=4000, help="calibration deals per opponent")
+    ap.add_argument("--min-bets", type=int, default=50, help="fewer bets faced in calibration: no read (shift 0)")
     ap.add_argument("--hands", type=int, default=10000, help="deals per match (x 9 seatings)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--players", type=int, default=9)
@@ -112,8 +119,11 @@ def main():
     diffs, pdiffs = [], []
     for j, (name, opp) in enumerate(opps.items()):
         other = rng.choice([x for x in names if x != name])
-        shift = a.k * (logit(calib[name][0]) - logit(f_ref))
-        pshift = a.k * (logit(calib[other][0]) - logit(f_ref))
+
+        def sh(x):
+            return a.k * (logit(calib[x][0]) - logit(f_ref)) if calib[x][1] >= a.min_bets else 0.0
+
+        shift, pshift = sh(name), sh(other)
         per = {}
         for who, pol in (
             ("nm25", base),
