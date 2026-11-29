@@ -383,10 +383,23 @@ Kestrel 0.4.1 deployed on the lab with practice matches between models, with or 
   nm25: station +2.09 [+1.56, +2.62], reg +0.40, tag +0.50, maniac +0.62, the partner's players +0.78 to +14.3,
   25 styles mean +0.18 (worst −0.95), head to head +0.40 after 40,000 deals (inconclusive, not behind), exploiters
   +1.1 (limit +1.2). Kestrel's default from 0.5.1 (2026-11-29; model release mtt9 v3), nm25 kept beside it.
-- [ ] **The station.** nm45 −16.5, nm49 −13.3 and nm50 −13.0 against the calling station, nm47 +0.3, nm48 +0.9 and
-  nm51 +2.1. nm51 restored the station's share of training and won it back; nm50 lost it on nm25's own pool (1 of 5),
-  so the share is a cure but not the whole cause. Open: where nm49 and nm50 lose to the station (bluff frequency by
-  street, thin value bets).
+  **Head to head on fresh deals (2026-11-29): nm51 trails nm25 slightly.** The pipeline's +0.40 used the match's fixed
+  deals (seed 2026). On new deals, 200,000 (seed 2027): −0.14 bb/100 (z −1.82); 400,000 (seed 2028): −0.09 (z −1.65);
+  together about −0.11 [−0.19, −0.02] (`results/h2h/`). nm51 is level with nm25 against strong play to within a
+  tenth of a big blind per 100 hands and better against loose and aggressive players; the release gate's 1-vs-8 read
+  −0.2 [−0.7, +0.3]. The pipeline's no-harm check always replays the same 40,000 deals: a later run should draw fresh
+  ones.
+- [x] **The station, located (2026-11-29).** nm45 −16.5, nm49 −13.3, nm50 −13.0 against the calling station; nm47
+  +0.3, nm48 +0.9, nm51 +2.1. Weak bets after the flop cost every model the same (−1.1 to −1.7 bb/100,
+  `scripts/station_leaks.py`, `results/station/leaks.json`), so it is not bluffing. **Street swaps**
+  (`scripts/street_swap.py`: nm25 playing the other model's policy on one street or spot only, on the same deals)
+  put the whole loss pre-flop, facing a raise: nm49's −11.7 [−13.3, −10.1] is −11.4 there and −0.4 after the flop;
+  nm45's −15.8 is −13.5 there, −2.6 on the river, and nothing before a raise (`results/station/swap2_*.json`). The
+  raise is the station's own: at tournament tables open-limping is illegal, so a station that wants to call first in
+  opens with a raise, with any two cards. nm45 and nm49 fold too much against it: with strength 0.30-0.50 nm25 folds
+  51%, nm45 60%, nm49 69% (nm51 58%); 0.50-0.70: 33%, 41%, 45% (35%); and with 0.70-0.85 they re-raise more where nm25
+  calls (45%, 52%, 58%; nm51 42%). A likely cause, not tested: both were trained with less of the station in
+  their pools, so less often facing an open that means nothing. Remedy for later runs: keep the station (or a wide opener) in the pool, as nm51 does.
 - [ ] nm46's exploiter check: the fourth seed (first three +1.0, +1.5, +0.9; limit +1.25).
 - [ ] Bet sizing, in this order (requested 2026-11-27: more sizes are harder for people to read and open strategies the
       network cannot play now):
