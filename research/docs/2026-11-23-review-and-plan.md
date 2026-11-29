@@ -379,10 +379,14 @@ Kestrel 0.4.1 deployed on the lab with practice matches between models, with or 
 - [x] nm50 (bet sizing B, the size head): **not adopted** (2026-11-28). No-harm −1.30 after 20,000 deals, tag −2.59,
   **station −13.04**, styles mean −0.76 (worst −3.15), exploiter +2.3 to +3.4 (limit 1.25); only bluffs passed.
   Continuous sizing trained 6 hours this way plays worse than nm25's three sizes.
-- [ ] **The station.** nm45 −16.5, nm49 −13.3 and nm50 −13.0 against the calling station, nm47 +0.3 and nm48 +0.9;
-  nm50 trained on nm25's own pool (the station 1 of 5), so the station's share cannot be the whole cause (nm51 still
-  tests it: nm49's pool with 3 stations of 16). No trainer code changed between nm48 and nm49. Next: measure where
-  nm49 and nm50 lose to the station (bluff frequency by street, thin value bets) against nm25.
+- [x] nm51 (nm49 with 3 stations of 16 in its pool): **adopted** (2026-11-29, PR #13). Every check passed against
+  nm25: station +2.09 [+1.56, +2.62], reg +0.40, tag +0.50, maniac +0.62, the partner's players +0.78 to +14.3,
+  25 styles mean +0.18 (worst −0.95), head to head +0.40 after 40,000 deals (inconclusive, not behind), exploiters
+  +1.1 (limit +1.2). Making it Kestrel's default is a separate decision, not taken.
+- [ ] **The station.** nm45 −16.5, nm49 −13.3 and nm50 −13.0 against the calling station, nm47 +0.3, nm48 +0.9 and
+  nm51 +2.1. nm51 restored the station's share of training and won it back; nm50 lost it on nm25's own pool (1 of 5),
+  so the share is a cure but not the whole cause. Open: where nm49 and nm50 lose to the station (bluff frequency by
+  street, thin value bets).
 - [ ] nm46's exploiter check: the fourth seed (first three +1.0, +1.5, +0.9; limit +1.25).
 - [ ] Bet sizing, in this order (requested 2026-11-27: more sizes are harder for people to read and open strategies the
       network cannot play now):
@@ -447,7 +451,8 @@ Kestrel 0.4.1 deployed on the lab with practice matches between models, with or 
       the foundation model on game pairs.
 - [ ] **Foundation model, the next steps** (picked 2026-11-28 from the user's ideas; `2026-11-27-poker-foundation-model.md`):
       (1) long-horizon opponent modelling on HandHQ players' consecutive hands; (2) token arrangement (suit-canonical
-      cards, fused action tokens); (3) Mamba and a Mamba-attention hybrid (a build environment of their own, started);
+      cards, fused action tokens); (3) Mamba and a Mamba-attention hybrid (done 2026-11-28: the hybrid passed the paired history test, and
+      Mamba-2 with state 64 and attention every 4th layer beat it by 0.026 bits an action; that is the backbone);
       (4) self-play RL of the transformer through the pipeline. RLHF not picked: game results are the better signal.
 - [ ] **Seat angles** (requested 2026-11-27, the "π" question): seats sit in a circle, so each seat's position among
       the players seated, counted from the button, enters as an angle, $(\cos 2\pi k/n, \sin 2\pi k/n)$ for position

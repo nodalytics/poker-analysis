@@ -369,7 +369,7 @@ game, ±0.15-0.17), where played.
 | nm48 | ante, short 0.5, **`wide` menu** | 105 | NeuRD 4 | 0.04 | nm25's | 6 | nm25 (remapped) | bet sizing A: 8 moves | not adopted: styles worst −2.63, raise-any breaks even |
 | nm49 | ante, short 0.5 | 101 | NeuRD 4 | 0.04 | nm25's + bluffer ×2, jammer ×2, raise3x/5x ×2, raise8x | 6 | nm49 from nm25 | the partner's pool | not adopted: station −13.3 (the pool's players all beaten more) |
 | nm50 | ante, short 0.5, **size head**, `size8` | 101 | NeuRD 4 | 0.04 | nm25's | 6 | nm25 (distilled size head) | bet sizing B | not adopted: no-harm −1.30, station −13.0, exploiter +3 |
-| nm51 | as nm49 | 101 | NeuRD 4 | 0.04 | nm49's + station ×2 (3 of 16) | 6 | nm49 | the station's share restored | queued after nm50 |
+| nm51 | as nm49 | 101 | NeuRD 4 | 0.04 | nm49's + station ×2 (3 of 16) | 6 | nm49 | the station's share restored | **adopted** (2026-11-29): station +2.09, styles +0.18 (worst −0.95), exploiter +1.1 |
 
 nm25 is the champion (Kestrel's default) over nm26 and nm27 because they tie it on the ladder and nm26 left a larger
 hole for the exploiter (+1.1 against +0.2). The road from nm12 (−1.1) to nm25 (+0.96) is about 2 bb/100: the ante,
@@ -461,6 +461,14 @@ $$h^{(k)} = h^{(k-1)} + \begin{cases} \mathrm{Attn}(\mathrm{LN}(h^{(k-1)})) + \m
 The state-space layers carry the long history cheaply; the attention layers give exact recall inside the context
 (the pot, the line of the current hand). The output is tied to the token embedding: $p_\theta(\cdot \mid t_{<j}) =
 \mathrm{softmax}(E\, \mathrm{LN}(h^{(L)}_j))$.
+
+**The measured choice (2026-11-28).** With Mamba-2 layers ($N$ = 64, $r$ = 4, 13 layers, 26.1M parameters) the hybrid
+reaches 1.3152 and 1.3143 bits an action (two seeds) in 15 minutes, against 1.3414 ± 0.0008 for Mamba-1 ($N$ = 16):
+0.026 bits better, about 30 seed standard deviations, and 1.2837 / 1.2813 against 1.3055 on the confirmation part.
+$N$ = 128 adds nothing (1.3170); $r$ = 2 ties (1.3146) with 4.5M more parameters; $r$ = 6 (1.3246) and no attention
+(1.3263) lose. So the larger state pays up to 64, and one attention layer in four is enough exact recall. The
+paired history gain at 20 hands is larger on average (−0.020 against −0.013 bits) but by only about 2 standard
+errors. Kept as the backbone (`2026-11-27-poker-foundation-model.md`, "A better hybrid").
 
 ### 12.6 The paired history test
 
