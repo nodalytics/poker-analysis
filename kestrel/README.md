@@ -129,6 +129,8 @@ met before who play most like them. Both are for study: Kestrel's play does not 
 The database uses write-ahead logging, so it can be read (sqlite3, a notebook) while Kestrel plays. SQLite is built
 into Kestrel, so there is nothing to install.
 
+**Collusion:** `GET /v1/collusion?connector=C` (or `kestreld db collusion C`) looks for soft play between pairs of the other players at Kestrel's tables, from the whole-table records: fewer bets into a partner and more folds to a partner's bets than both players' own styles predict, in both directions, Holm-corrected. See [`docs/design.md`](docs/design.md#collusion-2026-11-29).
+
 
 `Kestrel` (built beside `kestreld` when Qt 6 is installed: `qt6-base-dev` on Debian) shows the same tables as the web app, drawn live, with a grid of all of them and your moves at a practice seat. It installs models, checks and adds connectors, and is the admin for Kestrel's settings: ports, LAN access and its token, the default model, 9-max search deals per decision, TexasSolver and folders, saved to `settings.json` and applied by restarting the server. It starts Kestrel itself when it isn't running. `Kestrel --tab settings` opens on a tab.
 

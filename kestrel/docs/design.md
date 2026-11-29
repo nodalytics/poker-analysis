@@ -358,6 +358,32 @@ answers a question; none of it changes how Kestrel plays until a measured test s
    a new abstraction and a retrained network, and our test of more and fewer buckets made no difference, so it waits
    until the other leaks are closed.
 
+## Collusion (2026-11-29)
+
+Kestrel records the whole table of every 9-max hand it plays (players, every action, shown cards), so it can look for
+**soft play between two of the other players**: partners who avoid betting into each other and fold to each other's
+bets. `connectors/src/behaviour.cpp` is a port of research's `table_analysis.py` soft-play test:
+
+- for every pair (A, B): A's bets and raises after the flop with B still in, and A's folds facing B's bet;
+- each against **logistic main effects**, A's own style and everyone's play against B, so a tight player or one that
+  everyone folds to is not read as a partner;
+- required in **both directions** (a one-way effect is style, such as folding to a player who only bets strong
+  hands), the weaker direction scoring the pair; **Holm** over all pairs at 0.05.
+
+`GET /v1/collusion?connector=C` returns every pair with its rates, z scores and Holm p, and the flagged ones;
+`kestreld db [--db FILE] collusion [CONNECTOR]` prints the ten most suspicious. It is information for the user (a
+table to leave, a report to the platform), not something Kestrel acts on.
+
+Checked three ways: against the Python version on 2,000-hand test-platform lineups (planted allies flagged, Holm p
+0.0095, and nothing on the lineup without them; p-values equal to 1e-15); and by `kestrel_behaviour_check` (ctest
+`behaviour_check`), synthetic tables of eight players with their own styles and a moving button, three seeds each: the
+planted pair alone flagged every time, nobody without it. A fixed order of play flagged two innocent pairs (a
+frequent bettor acting first cuts the bets of those after it, an interaction main effects cannot hold); real tables
+rotate, and so does the check.
+
+Kestrel never colludes itself: two of its sessions at one platform table do not share cards or soft-play, and it has
+no connector option to do so.
+
 ## Models and solvers, chosen per table
 
 A table plays with a **model** (what decides each spot) and, optionally, a **solver** (what re-solves a spot at

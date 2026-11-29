@@ -52,6 +52,9 @@ class Store {
     nlohmann::json sessions(int limit = 100, int offset = 0);  // newest first, with each one's hands and result
     // hands, newest first; session 0: any; connector "": any
     nlohmann::json hands(int64_t session, const std::string& connector, int limit = 100, int offset = 0);
+    // every hand's whole-table record (its "table": players, actions, shown cards) on a connector ('' all), in the
+    // order played; me gets Kestrel's own name there (from the first record)
+    std::vector<nlohmann::json> tables(const std::string& connector, std::string* me = nullptr);
     // a session folder's hands.jsonl (and summary.json), for history recorded before the database; returns the hands
     // added (0 when that folder is already in the database)
     int import_dir(const std::string& dir);

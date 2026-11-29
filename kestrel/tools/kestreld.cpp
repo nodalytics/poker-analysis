@@ -23,6 +23,7 @@
 #include "kestrel/headsup.hpp"
 #include "kestrel/luck.hpp"
 #include "kestrel/models.hpp"
+#include "kestrel/behaviour.hpp"
 #include "kestrel/server.hpp"
 #include "kestrel/session.hpp"
 #include "kestrel/store.hpp"
@@ -40,7 +41,7 @@ int usage() {
                  "       kestreld models list|install PACKAGE.tar.gz|verify NAME [--dir DIR]\n"
                  "       kestreld mcp [--port 8790]        MCP over stdio for LLMs and agents\n"
                  "       kestreld check CONNECTOR\n"
-                 "       kestreld db [--db FILE] stats|sessions|import DIR...   the database (default\n"
+                 "       kestreld db [--db FILE] stats|sessions|import DIR...|collusion [CONNECTOR]   the database (default\n"
                  "                     ~/.local/share/kestrel/kestrel.db); import: session folders' hands.jsonl\n"
                  "       kestreld play CONNECTOR --hands N --out DIR [--pack DIR] [--model M]\n"
                  "                     [--solver none|kestrel-river|texassolver] [--resolve-iters N] [--resolve-floor on|off]\n"
@@ -296,6 +297,18 @@ int db_command(int argc, char** argv) {
                             s["solver"].is_string() ? s["solver"].get<std::string>().c_str() : "",
                             (long long)s["hands"].get<int64_t>(),
                             s["bb100"].is_number() ? (std::to_string(s["bb100"].get<double>()) + " bb/100").c_str() : "");
+        } else if (cmd == "collusion") {  // soft play between the other players (behaviour.hpp); optional connector
+            std::string me;
+            auto t = st.tables(dirs.empty() ? "" : dirs[0], &me);
+            auto pairs = soft_play(t, me);
+            std::printf("%zu hands with the whole table recorded; Kestrel is %s\n", t.size(), me.c_str());
+            for (size_t k = 0; k < pairs.size() && k < 10; ++k) {
+                auto& r = pairs[k];
+                std::printf("  %-28s aggression %.2f (expected %.2f, z %+.2f) | folds to partner %.2f (expected %.2f, "
+                            "z %+.2f, %d spots)  Holm p %.4f%s\n",
+                            (r.a + " + " + r.b).c_str(), r.aggression, r.aggression_expected, r.z_aggression, r.fold,
+                            r.fold_expected, r.z_fold, r.nf, r.holm, r.holm < 0.05 ? "  COLLUSION?" : "");
+            }
         } else if (cmd == "import" && !dirs.empty()) {
             int total = 0, folders = 0;
             auto one = [&](const fs::path& d) {

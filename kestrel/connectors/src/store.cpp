@@ -332,6 +332,20 @@ json Store::hands(int64_t session, const std::string& connector, int limit, int 
     return out;
 }
 
+std::vector<json> Store::tables(const std::string& connector, std::string* me) {
+    std::lock_guard<std::mutex> lk(mu_);
+    Stmt s(db_, "SELECT data FROM hands WHERE (?1 = '' OR connector = ?1) ORDER BY session_id, seq");
+    s.text(1, connector);
+    std::vector<json> out;
+    while (s.step()) {
+        json h = json::parse(s.col_text(0), nullptr, false);
+        if (!h.is_object() || !h.contains("table") || !h["table"].is_object()) continue;
+        if (me && out.empty()) *me = h["table"].value("me", std::string());
+        out.push_back(std::move(h["table"]));
+    }
+    return out;
+}
+
 int Store::import_dir(const std::string& dir) {
     namespace fs = std::filesystem;
     const fs::path d(dir);

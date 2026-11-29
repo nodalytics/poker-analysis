@@ -90,7 +90,7 @@ if(NOT KESTREL_CORE_ONLY)
                              SQLITE_DEFAULT_WAL_SYNCHRONOUS=1)
   find_package(Threads REQUIRED)
   target_link_libraries(kestrel_sqlite PRIVATE Threads::Threads)
-  add_library(kestrel_connectors connectors/src/connector.cpp connectors/src/store.cpp connectors/src/profile.cpp connectors/src/session.cpp connectors/src/opponents.cpp connectors/src/server.cpp
+  add_library(kestrel_connectors connectors/src/connector.cpp connectors/src/store.cpp connectors/src/profile.cpp connectors/src/session.cpp connectors/src/opponents.cpp connectors/src/behaviour.cpp connectors/src/server.cpp
     connectors/src/gateway.cpp)
   target_link_libraries(kestrel_connectors PUBLIC kestrel_core PRIVATE httplib::httplib yaml-cpp::yaml-cpp ixwebsocket kestrel_sqlite)
   add_executable(kestreld tools/kestreld.cpp)
@@ -99,6 +99,9 @@ if(NOT KESTREL_CORE_ONLY)
     target_link_libraries(kestreld PRIVATE OpenMP::OpenMP_CXX)
   endif()
   list(APPEND KESTREL_BINARIES kestreld)
+  add_executable(kestrel_behaviour_check tools/behaviour_check.cpp)  # the collusion detector on synthetic tables
+  target_link_libraries(kestrel_behaviour_check PRIVATE kestrel_connectors)
+  add_test(NAME behaviour_check COMMAND kestrel_behaviour_check --hands 4000)
   if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(kestrel_connectors PRIVATE -Wall -Wextra)
   endif()
