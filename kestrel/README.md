@@ -64,6 +64,8 @@ network, `search-exploit` (plays each opponent as its profile says) or `search-r
 
 **Models** (`--model`, or the Model box of a new table):
 
+To train your own, export it and install it (in a package or as a folder), see [`docs/custom-models.md`](docs/custom-models.md).
+
 | Model | Game | Notes |
 |---|---|---|
 | `nm25` | 9-max tournaments, 10-25bb, ICM | the default; never shoves a real stack first in from the first two seats (Rules::early_shove_bb, 15bb) |
