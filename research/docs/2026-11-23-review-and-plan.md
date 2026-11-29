@@ -387,8 +387,9 @@ Kestrel 0.4.1 deployed on the lab with practice matches between models, with or 
   deals (seed 2026). On new deals, 200,000 (seed 2027): −0.14 bb/100 (z −1.82); 400,000 (seed 2028): −0.09 (z −1.65);
   together about −0.11 [−0.19, −0.02] (`results/h2h/`). nm51 is level with nm25 against strong play to within a
   tenth of a big blind per 100 hands and better against loose and aggressive players; the release gate's 1-vs-8 read
-  −0.2 [−0.7, +0.3]. The pipeline's no-harm check always replays the same 40,000 deals: a later run should draw fresh
-  ones.
+  −0.2 [−0.7, +0.3]. The pipeline's no-harm check replayed the same 40,000 deals for every run; since PR #17 each
+  run draws its own (seed from its name). **Kept as Kestrel's default** (the user's decision, 2026-11-29): real
+  tables have more loose players than nm25-like ones.
 - [x] **The station, located (2026-11-29).** nm45 −16.5, nm49 −13.3, nm50 −13.0 against the calling station; nm47
   +0.3, nm48 +0.9, nm51 +2.1. Weak bets after the flop cost every model the same (−1.1 to −1.7 bb/100,
   `scripts/station_leaks.py`, `results/station/leaks.json`), so it is not bluffing. **Street swaps**
