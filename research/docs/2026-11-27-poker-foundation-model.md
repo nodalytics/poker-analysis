@@ -256,6 +256,26 @@ interval over players), **and** below the same correlation for $D_{pop}$, the de
 frequencies. Otherwise the report says only "plays unlike most players", not "leaks against a strong reference".
 Kept: the reports are worth building on (version 2: decisions at showdown, costs from nm28's values).
 
+**Result (2026-11-29): not kept.** 2,387,098 six-handed hands with winnings recorded, 157,196 players, 5,765 with at
+least 200 hands in each half (`results/leaks/report_v1.json`). Rank correlation of $D$ (from nm28) with the later win
+rate: **−0.003 [−0.030, +0.024]**, nothing; of $D_{pop}$ (from the population): −0.060 [−0.087, −0.034], so playing
+unlike most players does predict losing, and nm28 adds nothing to it (difference +0.057 [+0.033, +0.081], the wrong
+way). Later win rate by quarter of $D$: −14.7, −14.7, −15.9 bb/100 (the rake). The reports show why: the winning
+regulars with the most hands (+0.6 to +6.7 bb/100) fold the big blind to a raise 69-84% of the time where nm28 folds
+47%, and open the small blind tighter. nm28 learnt to defend wide in a game with no rake; a real game rakes every pot
+that sees a flop, which makes the marginal defence lose. Against real players nm28 is the wrong reference until it
+trains with rake.
+
+Two measurement faults were found and fixed before this reading (the first run is discarded): PokerStars and Full Tilt
+leave the returned uncalled bet out of the winnings (PartyPoker includes it), which charged every player who bet and
+was folded to; and many hands carry no winnings at all (every iPoker hand), which are now left out. After the fixes
+each site's table sums balance to the rake (−0.3 to −1.2 bb a hand).
+
+Next, if the idea is kept alive: rake in the 6-max cash game (a share of pots that see a flop, capped), a cash network
+retrained with it, and the same test again; or the population of winners (players above 0 bb/100 on their first half)
+as the reference instead of a network.
+
+
 ## Next
 
 Stage 1: a decoder-only transformer of about 25 M parameters (Kronos-small's size) pretrained on the shards, scored on

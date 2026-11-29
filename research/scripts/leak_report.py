@@ -18,7 +18,7 @@ at least --min-hands hands in each half. Kept if the rank correlation is below 0
 (over players) below 0, and below the same correlation for D_pop, the deviation from the population's frequencies
 (so nm28 adds something beyond "plays unlike most players").
 
-Only hands dealt to exactly 6 players, no straddles.
+Only hands dealt to exactly 6 players, no straddles, with winnings recorded (many HandHQ hands have none).
 
 Usage (lab, from research):
   CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=0 PYTHONPATH=scripts .venv-gpu/bin/python scripts/leak_report.py \\
@@ -84,6 +84,8 @@ def _hands(path):
             continue
         if len(blinds) < 2 or not blinds[1] or any(float(x) for x in blinds[2:]):
             continue
+        if sum(float(x) for x in win) <= 0:  # many HandHQ hands carry no winnings (all zero): no result to score
+            continue
         bb = float(blinds[1])
         key = (int(d.get("year", 0)), int(d.get("month", 0)), int(d.get("day", 0)), str(d.get("time", "")),
                str(d.get("hand", "")))  # fmt: skip
@@ -114,8 +116,15 @@ def _hands(path):
                     bets[i] = float(f[2])
                     if pre:
                         raises += 1
+            # the last street's uncalled excess goes back to its bettor; sites differ on whether winnings include it
+            # (PartyPoker does, PokerStars does not), so the reading that matches the pot (less a little rake) is used
+            top = max(range(n), key=lambda j: bets[j])
+            refund = bets[top] - max(bets[j] for j in range(n) if j != top)
             for j in range(n):
                 put[j] += bets[j]
+            pot, won = sum(put), sum(float(x) for x in win)
+            if refund > 0 and abs(won - (pot - refund)) < abs(won - pot):
+                put[top] -= refund
             net = [(float(win[j]) - put[j]) / bb for j in range(n)]
         except (ValueError, IndexError):
             continue
