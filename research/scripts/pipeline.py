@@ -42,6 +42,10 @@ PY = os.path.join(HERE, ".venv-gpu", "bin", "python")
 MIN_FREE_GB = 25  # refuse to start a run with less disk than this (checkpoints and snapshots take ~5-10 GB)
 MAX_MINUTES = 720
 NAME = re.compile(r"^nm[0-9]{2,4}$")  # the dashboard shows blueprint/nm* runs
+# from this run on, every run is compared with its baseline against the calling station (an "opponents" check):
+# at tournament tables, where open-limping is illegal, the station opens any two cards, and nm45 and nm49 lost 12-16
+# bb/100 of nm25's win by over-folding to it pre-flop (docs/2026-11-23-review-and-plan.md, "The station, located")
+STATION_FROM = 53
 SAFE = re.compile(r"^[A-Za-z0-9_.,:;/+=-]*$")
 
 # nm25's training command (as nm41-nm43 ran it); a recipe's train.args override or add to it
@@ -168,6 +172,18 @@ def validate(path, flags=None):
         errs.append(f"name {name!r}: must be nm followed by digits (the dashboard shows blueprint/nm*)")
     if os.path.basename(path) != f"{name}.json":
         errs.append(f"file must be named {name}.json")
+    checks = r.get("checks") if isinstance(r.get("checks"), list) else []
+    if (
+        NAME.match(str(name))
+        and int(str(name)[2:]) >= STATION_FROM
+        and not any(
+            isinstance(c, dict) and c.get("type") == "opponents" and "station" in (c.get("against") or [])
+            for c in checks
+        )
+    ):
+        errs.append(
+            f"checks: from nm{STATION_FROM} every run needs an opponents check against the station (a wide opener)"
+        )
     for k in ("question", "why"):
         if not isinstance(r.get(k), str) or len(r[k]) < 20:
             errs.append(f"{k}: a sentence or more is required")
