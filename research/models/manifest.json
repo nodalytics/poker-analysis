@@ -176,6 +176,18 @@
    },
    "source": "blueprint/nm51",
    "vs_tag_bb100": 31.2
+  },
+  "nm46": {
+   "bytes": 4516705,
+   "hands_trained": 4690804736,
+   "minutes_trained": 360.0,
+   "note": "optional 9-max MTT model (not the default): nm25 trained further against a more aggressive pool (two maniacs, more exploiter time); passed nm45's checks, -0.14 bb/100 against nm25 over 200,000 deals; gate passed against nm51 (-0.3 [-0.8, +0.2]) (results/models/nm46_gate.json)",
+   "path": "ninemax/nm46/avg_fp16.pt",
+   "sha256": {
+    "avg_fp16.pt": "97976d1c9a0cb2ddc07ee93cefc434443853474a2cc84ea258c9ceb81327ed84",
+    "config.json": "d0518838e410bc92eb6b17c6cf63cd35f3182aa49caa35b31ded502e231ed38a"
+   },
+   "source": "blueprint/nm46"
   }
  },
  "releases": {
@@ -202,6 +214,14 @@
    "name": "mtt9",
    "sha256": "2205bc4062ebb3d24adbf2e397fc7fff92b1212b24f6950c260d7954f1755d9c",
    "version": "3"
+  },
+  "model-nm46-v1": {
+   "asset": "nm46-1.tar.gz",
+   "game": "9max-mtt",
+   "gates_passed": true,
+   "name": "nm46",
+   "sha256": "620a78b992488fd44e633a2a95d067c45fe9dcd8705f32e95980b06c7a71800d",
+   "version": "1"
   }
  }
 }
