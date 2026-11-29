@@ -183,6 +183,31 @@ models can read, about 2% of the uncertainty of their next action at 20 hands an
 use it from the first few hands, and the hybrid's attention adds the exact recall within a hand. **The hybrid is the
 backbone for the next stages** (longer histories, the leak report, and RLGF's DPO stage).
 
+**A better hybrid: Mamba-2 (2026-11-28).** Each variant trained for 15 minutes of wall clock on the 3090
+(`fm_train.py --minutes 15`, kernels warmed before the clock) and scored by autoresearch loop A's fixed score
+(`scripts/ar_fm_score.py`: the focus players' bits an action on the held-out sequences, 107,515 actions; the same on
+the confirmation part, 105,276 actions, never used to choose; the paired history gain at 20 hands). The unchanged
+hybrid run with 3 seeds sets the noise: 1.3409, 1.3423, 1.3411, so sd 0.0008 and a keep bar of 1.3399
+(`results/foundation_model/arch/`).
+
+| variant | parameters | tokens in 15 min | bits an action, held out | confirmation | bits a token | history gain, held out / confirm |
+|---|---|---|---|---|---|---|
+| hybrid (Mamba-1, state 16, attention every 4th), 3 seeds | 26.5M | 143M | 1.3414 ± 0.0008 | 1.3055 | 0.655 | −0.016 / −0.010 |
+| **Mamba-2, state 64, attention every 4th** | 26.1M | 156M | **1.3152** | **1.2837** | 0.645 | −0.022 / −0.014 |
+| the same, second seed | 26.1M | 156M | **1.3143** | **1.2813** | 0.642 | −0.023 / −0.022 |
+| Mamba-2, state 128 | 26.8M | 145M | 1.3170 | 1.2837 | 0.647 | −0.017 / −0.020 |
+| Mamba-2, state 64, attention every 2nd | 30.6M | 141M | 1.3146 | 1.2807 | 0.643 | −0.019 / −0.019 |
+| Mamba-2, state 64, attention every 6th | 24.6M | 162M | 1.3246 | 1.2919 | 0.650 | −0.018 / −0.019 |
+| Mamba-2, no attention | 21.6M | 175M | 1.3263 | 1.2929 | 0.688 | −0.016 / −0.014 |
+
+(history gains ± about 0.004 each.) **Kept: Mamba-2 with state 64 and attention every 4th layer.** It is 0.026 bits an
+action better than the hybrid (about 30 times the seed noise), both seeds agree, and it repeats on the confirmation
+part (−0.023). A state of 128 adds nothing; attention every 2nd layer ties it with 4.5M more parameters; fewer
+attention layers lose, and none loses most (the attention's exact recall is worth 0.011 bits an action and 0.04 a
+token). The history gain is larger on average (−0.020 against −0.013 over held-out and confirmation), about 2 standard
+errors: a likely gain, not a certain one. The new backbone replaces the hybrid for the next stages and is loop A's
+starting file.
+
 ## Reading the opponent inside nm25 (pre-registered 2026-11-28)
 
 The playing models since nm25 each fixed one weakness and gave something back (nm46-nm50, none ahead of nm25 head to

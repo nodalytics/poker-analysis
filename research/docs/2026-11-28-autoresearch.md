@@ -62,5 +62,13 @@ To decide when it starts: Claude on a timer (strongest ideas, uses Claude usage)
 
 ## Not built
 
-The driver (the agent's prompt, `program.md`'s equivalent, and the keep-or-reset script), loop B's recipe file, the
-noise measurement.
+The driver (the agent's prompt, `program.md`'s equivalent, and the keep-or-reset script), loop B's recipe file and
+loop B's noise measurement.
+
+## Loop A's noise, and a first hand-run round (2026-11-28)
+
+The unchanged file with 3 seeds at 15 minutes: 1.3409, 1.3423, 1.3411 bits an action, sd 0.0008 (smaller than the
+0.005 guessed above), so the keep bar is 1.3399. A hand-run round of six changes (the backbone's Mamba version, state
+size and attention spacing) kept one, Mamba-2 with state 64, at 1.3152 and 1.3143 over two seeds and 1.2837 / 1.2813
+on the confirmation part (baseline 1.3055); the table is in `2026-11-27-poker-foundation-model.md`. That is the
+loop's new starting point.
