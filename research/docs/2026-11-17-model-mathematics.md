@@ -370,7 +370,7 @@ game, ±0.15-0.17), where played.
 | nm49 | ante, short 0.5 | 101 | NeuRD 4 | 0.04 | nm25's + bluffer ×2, jammer ×2, raise3x/5x ×2, raise8x | 6 | nm49 from nm25 | the partner's pool | not adopted: station −13.3 (the pool's players all beaten more) |
 | nm50 | ante, short 0.5, **size head**, `size8` | 101 | NeuRD 4 | 0.04 | nm25's | 6 | nm25 (distilled size head) | bet sizing B | not adopted: no-harm −1.30, station −13.0, exploiter +3 |
 | nm51 | as nm49 | 101 | NeuRD 4 | 0.04 | nm49's + station ×2 (3 of 16) | 6 | nm49 | the station's share restored | **adopted** (2026-11-29): station +2.09, styles +0.18 (worst −0.95), exploiter +1.1; head to head on fresh deals −0.11 [−0.19, −0.02]; Kestrel's default from 0.5.1 |
-| nm52 | attn, history 16 | 101 + 16 actions, 9 seats as tokens | NeuRD 4 | 0.04 | as nm51 | 6 | nm51 | an attention reader over the hand's betting | training (registered 2026-11-29; must beat nm51 head to head) |
+| nm52 | attn, history 16 | 101 + 16 actions, 9 seats as tokens | NeuRD 4 | 0.04 | as nm51 | 6 | nm51 | an attention reader over the hand's betting | **not adopted** (2026-11-29): head to head +0.05 after 200,000 fresh deals (needed ahead), tag −0.75 [−1.07, −0.43] |
 
 nm25 is the champion (Kestrel's default) over nm26 and nm27 because they tie it on the ladder and nm26 left a larger
 hole for the exploiter (+1.1 against +0.2). The road from nm12 (−1.1) to nm25 (+0.96) is about 2 bb/100: the ante,

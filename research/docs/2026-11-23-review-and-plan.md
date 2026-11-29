@@ -390,6 +390,11 @@ Kestrel 0.4.1 deployed on the lab with practice matches between models, with or 
   −0.2 [−0.7, +0.3]. The pipeline's no-harm check replayed the same 40,000 deals for every run; since PR #17 each
   run draws its own (seed from its name). **Kept as Kestrel's default** (the user's decision, 2026-11-29): real
   tables have more loose players than nm25-like ones.
+- [x] nm52 (nm51 with an attention reader over the hand's last 16 actions, `--arch attn --history 16`): **not
+  adopted** (2026-11-29). Head to head against nm51 on its own deals (seed 603945): +0.05 bb/100 after 200,000
+  (z +0.57; it had to be ahead); tag −0.75 [−1.07, −0.43] (limit −1.0), the pool and reg level. Six hours from nm51
+  taught the reader nothing nm51 does not already get from its flat inputs. The run stopped at the bluffs check
+  (`ninemax_hybrid.py` fed the history inputs to nm30; fixed in PR #18); the verdict does not depend on it.
 - [x] **The station, located (2026-11-29).** nm45 −16.5, nm49 −13.3, nm50 −13.0 against the calling station; nm47
   +0.3, nm48 +0.9, nm51 +2.1. Weak bets after the flop cost every model the same (−1.1 to −1.7 bb/100,
   `scripts/station_leaks.py`, `results/station/leaks.json`), so it is not bluffing. **Street swaps**
