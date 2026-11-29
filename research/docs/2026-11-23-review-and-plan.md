@@ -382,7 +382,7 @@ Kestrel 0.4.1 deployed on the lab with practice matches between models, with or 
 - [x] nm51 (nm49 with 3 stations of 16 in its pool): **adopted** (2026-11-29, PR #13). Every check passed against
   nm25: station +2.09 [+1.56, +2.62], reg +0.40, tag +0.50, maniac +0.62, the partner's players +0.78 to +14.3,
   25 styles mean +0.18 (worst −0.95), head to head +0.40 after 40,000 deals (inconclusive, not behind), exploiters
-  +1.1 (limit +1.2). Making it Kestrel's default is a separate decision, not taken.
+  +1.1 (limit +1.2). Kestrel's default from 0.5.1 (2026-11-29; model release mtt9 v3), nm25 kept beside it.
 - [ ] **The station.** nm45 −16.5, nm49 −13.3 and nm50 −13.0 against the calling station, nm47 +0.3, nm48 +0.9 and
   nm51 +2.1. nm51 restored the station's share of training and won it back; nm50 lost it on nm25's own pool (1 of 5),
   so the share is a cure but not the whole cause. Open: where nm49 and nm50 lose to the station (bluff frequency by
