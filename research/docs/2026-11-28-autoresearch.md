@@ -60,10 +60,23 @@ To decide when it starts: Claude on a timer (strongest ideas, uses Claude usage)
 - `scripts/ar_fm_score.py MODEL_DIR`: the fixed score of loop A on the held-out players' sequences: bits an action
   (focus players), bits a token, the paired history gain at 20 hands; one JSON line.
 
+## The driver (built 2026-11-29)
+
+`scripts/ar_loop.py` runs a queue of proposals, one JSON object a line: an id, why, fm_train options (`args`) and
+exact text replacements in `fm_train.py` (`replace`, each old text found exactly once). The scorer, fm_paired.py
+and the data cannot be edited. Each proposal starts from the best so far (`best.json`), trains 15 minutes on the
+3090 and is scored by `ar_fm_score.py`; it is kept if it beats the best by more than 2 sigma (0.0016 bits an
+action) with two training seeds, else reset (first seed) or lucky (second seed). `results.tsv` holds every attempt,
+`confirm.tsv` the confirmation part's scores (never used to choose). Only the best's model is kept on disk.
+
+**Who proposes:** Claude, in batches (`results/autoresearch/A/queue_N.jsonl`), reading results.tsv between batches.
+The coder model is not used: it runs on the 4090, which these runs never touch. Batch 1 (2026-11-29, 9 proposals):
+learning rate up and down, batch 32, 1,024-token windows, state 32, 640 wide and 9 layers, 4 heads, weight decay
+0.05, Adam beta2 0.99.
+
 ## Not built
 
-The driver (the agent's prompt, `program.md`'s equivalent, and the keep-or-reset script), loop B's recipe file and
-loop B's noise measurement.
+Loop B (the playing network): its recipe file and its noise measurement.
 
 ## Loop A's noise, and a first hand-run round (2026-11-28)
 
