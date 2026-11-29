@@ -47,6 +47,10 @@ def load(run, B, dev, part="avg"):
     ck = run if run.endswith(".pt") else os.path.join(run, "checkpoint.pt")
     run = os.path.dirname(ck)
     cfg = json.load(open(os.path.join(run, "config.json")))
+    # the optional input blocks of the runs loaded before (play() strips them for a network trained without them, so
+    # the table builds every block any of its networks reads: a run with the history inputs against nm25 works in
+    # either order)
+    had = {k: FEAT[k] for k in ("texture", "seat_angles", "history")}
     set_mode(
         cfg.get("stacks", "100"),
         cfg.get("tourney", False),
@@ -61,6 +65,13 @@ def load(run, B, dev, part="avg"):
         cfg.get("seat_angles", False),
         cfg.get("history", 0),
     )  # the runs compared must share a mode
+    if had["history"] and FEAT["history"] and had["history"] != FEAT["history"]:
+        raise ValueError(
+            f"runs with different history lengths ({had['history']} and {FEAT['history']}) cannot share a table"
+        )
+    FEAT["texture"] = FEAT["texture"] or had["texture"]
+    FEAT["seat_angles"] = FEAT["seat_angles"] or had["seat_angles"]
+    FEAT["history"] = FEAT["history"] or had["history"]
     if cfg.get("size_head"):  # plan B: played on its play menu (a fixed grid), rule players on theirs
         import ninemax_selfplay
 
