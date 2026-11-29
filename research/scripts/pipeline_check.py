@@ -215,8 +215,36 @@ def check_stranded(tmp):
         pipeline.HERE = here
 
 
+class FakeSeq(FakeRun):
+    """A Run whose seqtest step writes a finished match instead of playing one."""
+
+    def sh(self, args, log, gpu=None, timeout_min=None):
+        self.cmds.append(list(args))
+        json.dump({"verdict": "no difference at the end", "deals": 40000, "looks": [{"bb100": 0.1}]},
+                  open(args[args.index("--out") + 1], "w"))  # fmt: skip
+
+
+def check_fresh_deals(tmp):
+    """Every run's head-to-head plays its own deals, the same ones when the run is judged again."""
+    seeds = {}
+    for name in ("nm52", "nm53", "nm52"):
+        d = os.path.join(tmp, "results", name)
+        os.makedirs(d, exist_ok=True)
+        r = FakeSeq(d, name, {})
+        r.check({"id": "no-harm", "type": "seqtest", "against": "nm51", "pass": "not_behind"})
+        seeds.setdefault(name, set()).add(opt(r.cmds[-1], "--seed"))
+    expect(all(len(v) == 1 for v in seeds.values()), f"a run's deals are the same each time ({seeds})")
+    s52, s53 = (next(iter(seeds[n])) for n in ("nm52", "nm53"))
+    expect(s52 != s53 and "2026" not in (s52, s53), f"two runs play different deals, not seed 2026's ({s52}, {s53})")
+    r = FakeSeq(os.path.join(tmp, "results", "nm52"), "nm52", {})
+    r.check({"id": "pinned", "type": "seqtest", "against": "nm51", "pass": "not_behind", "seed": 2026})
+    expect(opt(r.cmds[-1], "--seed") == "2026", "a check can pin its deals with seed")
+
+
 def main():
     flags = pipeline.trainer_flags()
+    with tempfile.TemporaryDirectory() as tmp:
+        check_fresh_deals(tmp)
     with tempfile.TemporaryDirectory() as tmp:
         check_stranded(tmp)
     with tempfile.TemporaryDirectory() as tmp:

@@ -82,8 +82,9 @@ def run_lib(run):
     return os.path.join(ROOT, cfg.get("lib") or os.path.join("blueprint", "libbp7.so"))
 
 
-def match(a_run, b_run, n_max, K, alpha, margin, dev="cuda", early_shove_bb=0.0, early=None):
-    """A sequential duplicate match: a vs 8 copies of b, stage by stage on fresh deals."""
+def match(a_run, b_run, n_max, K, alpha, margin, dev="cuda", early_shove_bb=0.0, early=None, seed=2026):
+    """A sequential duplicate match: a vs 8 copies of b, stage by stage on fresh deals; seed sets the deals (the
+    pipeline gives every run its own, so no two runs are judged on the same deals)."""
     import torch
 
     from ninemax_engine import Menu, run_dealer
@@ -91,7 +92,7 @@ def match(a_run, b_run, n_max, K, alpha, margin, dev="cuda", early_shove_bb=0.0,
     from ninemax_selfplay import BB, FEAT, board_of, context, play
 
     bounds, C = boundaries(K, alpha)
-    dealer = run_dealer(a_run, run_lib(a_run), None, 9, 0, dev, 2026, "/tmp/seqtest")  # a's library and abstraction
+    dealer = run_dealer(a_run, run_lib(a_run), None, 9, 0, dev, seed, "/tmp/seqtest")  # a's library and abstraction
     b, _ = load(b_run, dealer.B, dev)
     a, _ = load(a_run, dealer.B, dev)  # last: load() sets the game from the config, and the match is in a's game
     if early is not None:  # the share of early-stage tables, instead of a's own (ninemax_selfplay --early)
@@ -153,6 +154,7 @@ def main():
     )
     ap.add_argument("--early", type=float, default=None,
                     help="match: share of early-stage (winner-take-all) tables, instead of the first run's own")  # fmt: skip
+    ap.add_argument("--seed", type=int, default=2026, help="match: the deals (every seed a different set)")
     ap.add_argument("--out")
     a = ap.parse_args()
     if a.cmd == "simulate":
@@ -164,8 +166,17 @@ def main():
                   f"{r['deals_used']:.0f} deals on average, {r['saved']:.0%} saved")  # fmt: skip
     else:
         res = match(
-            a.runs[0], a.runs[1], a.max, a.looks, a.alpha, a.margin, early_shove_bb=a.early_shove_bb, early=a.early
+            a.runs[0],
+            a.runs[1],
+            a.max,
+            a.looks,
+            a.alpha,
+            a.margin,
+            early_shove_bb=a.early_shove_bb,
+            early=a.early,
+            seed=a.seed,
         )
+        res["seed"] = a.seed
         print(json.dumps({k: v for k, v in res.items() if k != "looks"}))
     if a.out:
         json.dump(res, open(a.out, "w"), indent=1)
