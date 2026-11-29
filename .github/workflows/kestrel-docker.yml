@@ -1,5 +1,5 @@
 # Kestrel's container images: built from kestrel/Dockerfile, self-tested inside the image (nm17's vectors, nm30's
-# bounties and nm37's 6-max cash, as ctest runs them), then pushed to ghcr.io. The lab runs these images
+# bounties, nm37's 6-max cash and nm51, the default, as ctest runs them), then pushed to ghcr.io. The lab runs these images
 # (kestrel/docker/compose.yml). The test platform's image is built here only to check it builds: it is not published,
 # deploy.sh builds it on the lab. Images share the account's storage quota with build artifacts: keep a few.
 name: kestrel-docker
@@ -39,11 +39,13 @@ jobs:
           st --model $M/nm17 | tee r1; grep -qx PASS r1
           st --model $M/nm30 --nine-max $T/vectors_nm30.json | tee r2; grep -qx PASS r2
           st --model $M/nm37 --nine-max $T/vectors_nm37.json | tee r3; grep -qx PASS r3
+          st --model $M/nm51 --nine-max $T/vectors_nm51.json | tee r4; grep -qx PASS r4
       - name: the server starts and answers
         run: |
           docker run -d --name kestrel-check -v "$PACK:/data/pack:ro" kestrel:ci
           for i in $(seq 30); do docker exec kestrel-check curl -fs http://127.0.0.1:8890/v1/health && break; sleep 1; done
           docker exec kestrel-check curl -fs http://127.0.0.1:8890/v1/engines | grep -q '"nm30"'
+          docker exec kestrel-check curl -fs http://127.0.0.1:8890/v1/engines | grep -q '"nm51"'
           docker rm -f kestrel-check
       - name: push
         run: |

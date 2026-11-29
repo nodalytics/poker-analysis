@@ -52,7 +52,7 @@ int usage() {
                  "       kestreld                         (no arguments: start the app and open it, as a double-click does)\n"
                  "       kestreld start                   the same without opening the browser (the desktop app runs it)\n"
                  "       kestreld serve [--port P] [--lan on|off] [--pack DIR] [--models DIR] [--connectors DIR]...\n"
-                 "                      [--web DIR] [--assets DIR] [--default-model nm25]\n"
+                 "                      [--web DIR] [--assets DIR] [--default-model nm51]\n"
                  "                      [--out DIR] [--resolve-iters N] [--resolve-floor on|off] [--search-samples N]\n"
                  "                      [--db FILE|off]\n"
                  "                      [--texassolver BIN --texassolver-resources DIR]\n"
@@ -258,7 +258,7 @@ int mcp_command(int argc, char** argv) {
         }).detach();
         for (int k = 0; k < 100 && !running(); ++k) std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
-    return mcp_stdio(o.port, "0.5.0");
+    return mcp_stdio(o.port, "0.5.1");
 }
 
 // the desktop app's server: as a double-click, without opening the browser

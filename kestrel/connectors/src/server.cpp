@@ -45,7 +45,7 @@ namespace kestrel {
 
 namespace {
 
-constexpr const char* VERSION = "0.5.0";
+constexpr const char* VERSION = "0.5.1";
 
 // the models and solvers a table can play with; heads-up connectors take the heads-up blueprint
 TexasSolverConfig ts_config(const ServeOptions& o) {
@@ -639,6 +639,7 @@ int serve(const ServeOptions& o) {
         }
         auto ms = nine_max_models(o);
         if (!pack_problem.empty()) return reply(res, {{"error", pack_problem}}, 400);
+        if (names.size() == 1 && names[0].empty() && !ms.empty()) names[0] = ms.front().first;  // no model: the default
         std::vector<std::shared_ptr<Net>> nets;  // one per name, the same object for a repeated name
         try {
             buckets_init(o.pack);

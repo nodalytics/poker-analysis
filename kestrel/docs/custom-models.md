@@ -79,7 +79,7 @@ on one GPU.
 - Train with the same `--lib` and `--abs` the starting model used: the network's bucket embeddings mean nothing
   under a different abstraction. The released models use `--lib blueprint/libbp7.so --abs blueprint/out`.
 
-**Write a recipe**, a YAML file. Start from `pipeline/recipes/mtt9-nm25.yaml`, the recipe of the current default model:
+**Write a recipe**, a YAML file. Start from `pipeline/recipes/mtt9-nm51.yaml`, the recipe of the current default model (nm51):
 - `name`, `game` (`9max-mtt` for tournaments) and `about` (one line, shown when the model is published);
 - `init`: a checkpoint to start from. Fine-tuning a released model is far cheaper than starting fresh; any
   `models/ninemax/<name>/avg_fp16.pt` works;

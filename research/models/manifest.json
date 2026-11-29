@@ -1,6 +1,6 @@
 {
  "champions": {
-  "9max-mtt": "nm25"
+  "9max-mtt": "nm51"
  },
  "headsup_pack": {
   "archive_sha256": "736f292eae7e91bf18b12e899fdc0fedf58db00881d204a0fe866db610fc12e6",
@@ -125,19 +125,6 @@
    "source": "blueprint/nm25 (pipeline/recipes/mtt9-nm25.yaml)",
    "vs_tag_bb100": 31.9
   },
-  "nm4": {
-   "bytes": 4487009,
-   "hands_trained": 1191608320,
-   "minutes_trained": 1440.0,
-   "note": "cash 100bb, NeuRD, 24 h; fresh 30-min exploiter +44 [+39, +50] (the least exploitable cash run); real tables +30.1 [+17, +44]",
-   "path": "ninemax/nm4/avg_fp16.pt",
-   "sha256": {
-    "avg_fp16.pt": "6b735220783eb9b6f019eb6f031d92a87466087daa9378446b0478814829ca9d",
-    "config.json": "81b11fcccd61a38dac1545101365256acb5be9dc87c7e55ddf1b3ec743199d05"
-   },
-   "source": "blueprint/nm4",
-   "vs_tag_bb100": 195.4
-  },
   "nm30": {
    "bytes": 4525921,
    "hands_trained": 2928902144,
@@ -163,6 +150,32 @@
    },
    "source": "blueprint/nm37",
    "vs_tag_bb100": 48.5
+  },
+  "nm4": {
+   "bytes": 4487009,
+   "hands_trained": 1191608320,
+   "minutes_trained": 1440.0,
+   "note": "cash 100bb, NeuRD, 24 h; fresh 30-min exploiter +44 [+39, +50] (the least exploitable cash run); real tables +30.1 [+17, +44]",
+   "path": "ninemax/nm4/avg_fp16.pt",
+   "sha256": {
+    "avg_fp16.pt": "6b735220783eb9b6f019eb6f031d92a87466087daa9378446b0478814829ca9d",
+    "config.json": "81b11fcccd61a38dac1545101365256acb5be9dc87c7e55ddf1b3ec743199d05"
+   },
+   "source": "blueprint/nm4",
+   "vs_tag_bb100": 195.4
+  },
+  "nm51": {
+   "bytes": 4516705,
+   "hands_trained": 5529337856,
+   "minutes_trained": 360.0,
+   "note": "9-max MTT champion from 2026-11-29: nm49 with the calling station restored to 3 of 16 pool entries; adopted on every check against nm25 (pipeline/runs/nm51.json)",
+   "path": "ninemax/nm51/avg_fp16.pt",
+   "sha256": {
+    "avg_fp16.pt": "b25116442c589476068cc1ab3ae3c479c9e5424411e93afab9ca7c48a1f0dd36",
+    "config.json": "b4401320be5154f6f572dea577ba508a655a36b0cc0d00bea05cfddff7af9919"
+   },
+   "source": "blueprint/nm51",
+   "vs_tag_bb100": 31.2
   }
  },
  "releases": {
@@ -181,6 +194,14 @@
    "name": "mtt9",
    "sha256": "9c74b91e0783cb15f7467b8e922af43a57846f532973d892d5809b0b4029de42",
    "version": "2"
+  },
+  "model-mtt9-v3": {
+   "asset": "mtt9-3.tar.gz",
+   "game": "9max-mtt",
+   "gates_passed": true,
+   "name": "mtt9",
+   "sha256": "2205bc4062ebb3d24adbf2e397fc7fff92b1212b24f6950c260d7954f1755d9c",
+   "version": "3"
   }
  }
 }

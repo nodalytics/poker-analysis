@@ -21,7 +21,7 @@ struct ServeOptions {
     bool lan = false;                      // also listen on the network (0.0.0.0); other devices need the access token. The app and a double-click turn it on
     int ws_port = 8791, tcp_port = 8792;  // JSON-RPC over WebSocket and TCP (127.0.0.1); 0 turns one off
     bool quiet = false;                    // print nothing on stdout (MCP uses it)
-    std::string nine_max_default = "nm25";  // the 9-max model a table plays unless another is chosen
+    std::string nine_max_default = "nm51";  // the 9-max model a table plays unless another is chosen
     std::string db;  // the database (kestrel.db): sessions, hands and opponents; empty: files only
     std::string token_file;     // where the access token is kept (created on first use, readable by the user only)
     // domain names it is served under through a proxy or tunnel (kestrel.example.com): a request with that Host is

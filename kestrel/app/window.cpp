@@ -861,7 +861,7 @@ void Window::loadSettings() {
     sessionsDir_->setText(s.value("sessions_dir").toString());
     dbPath_->setText(s.value("db").toString());
     packDir_->setText(s.value("pack").toString());
-    const QString want = s.value("default_model").toString("nm25");
+    const QString want = s.value("default_model").toString("nm51");
     defaultModel_->clear();
     QStringList nine = names(engines_models_, [](const QJsonObject& m) { return m.value("players").toInt() == 9; });
     if (!nine.contains(want)) nine.prepend(want);
