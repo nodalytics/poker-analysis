@@ -27,9 +27,16 @@ def expect(ok, what):
         FAILS.append(what)
 
 
-def recipe(tmp, checks, name="nm98"):
+STATION = {"id": "st", "type": "opponents", "against": ["station"], "baseline": "nm25", "hands": 20000, "tolerance": 2.0,
+           "rule": "interval"}  # fmt: skip
+
+
+def recipe(tmp, checks, name="nm98", station=True):
+    """A recipe from the example with these checks (and, unless station is False, the station check every run since
+    pipeline.STATION_FROM needs)."""
     r = json.load(open(os.path.join(pipeline.HERE, "pipeline", "example.json")))
-    r["name"], r["checks"] = name, checks
+    has = any(c.get("type") == "opponents" and "station" in c.get("against", []) for c in checks)
+    r["name"], r["checks"] = name, checks + ([STATION] if station and not has else [])
     path = os.path.join(tmp, f"{name}.json")
     json.dump(r, open(path, "w"))
     return path
@@ -45,6 +52,12 @@ def check_validate(tmp, flags):
             {"id": "ex1", "type": "exploit", "minutes": 30, "limit": 1.0}]  # fmt: skip
     errs = pipeline.validate(recipe(tmp, good), flags)
     expect(not errs, f"good patterns, opponent-model and exploit seeds validate ({errs})")
+    errs = pipeline.validate(recipe(tmp, good, station=False), flags)
+    expect(
+        any("station" in e for e in errs), f"a run from nm{pipeline.STATION_FROM} without a station check is refused"
+    )
+    errs = pipeline.validate(recipe(tmp, good, name="nm52", station=False), flags)
+    expect(not any("station" in e for e in errs), "a run before the rule is not held to it")
     bad = [
         ("patterns", "baseline", "../nm25"),
         ("patterns", "hands", "lots"),
