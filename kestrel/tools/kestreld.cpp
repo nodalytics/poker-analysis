@@ -259,7 +259,7 @@ int mcp_command(int argc, char** argv) {
         }).detach();
         for (int k = 0; k < 100 && !running(); ++k) std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
-    return mcp_stdio(o.port, "0.5.1");
+    return mcp_stdio(o.port, "0.5.2");
 }
 
 // the desktop app's server: as a double-click, without opening the browser
@@ -352,6 +352,7 @@ int main(int argc, char** argv) {
     if (argc >= 2 && std::string(argv[1]) == "serve") {
         ServeOptions o;
         o.pack = "blueprint/pack";
+        o.lan = true;  // on the network, as the app and kestreld start are; devices need the access link. --lan off for this computer only
         for (int k = 2; k + 1 < argc; k += 2) {
             std::string a = argv[k], v = argv[k + 1];
             if (a == "--port") o.port = std::stoi(v);
