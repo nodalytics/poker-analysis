@@ -15,8 +15,16 @@ when it installs.
 
 ## 1. What Kestrel can run
 
-Kestrel's network loader (`kestrel/core/src/net.cpp`) reads these tensors and rejects anything else with
-`unexpected tensor`:
+Kestrel's network loader (`kestrel/core/src/net.cpp`) runs three network types, the trainer's `--arch` choices, and
+rejects any tensor it does not know with `unexpected tensor`:
+
+| `--arch` | What it is | Its own tensors |
+|---|---|---|
+| `mlp` (the released models) | every input in one vector, into the trunk | none |
+| `sets` | Deep Sets: each other seat's inputs, with its position relative to you, through one shared network (Linear, GELU, Linear, GELU), pooled by sum and max, so what is learnt about one seat holds for all | `tok.0`, `tok.2` |
+| `attn` | a small transformer (pre-norm layers, 4 heads, ReLU feed-forward) reads the history inputs as tokens; the mean over the valid tokens and your own seat's token replace them | `ctx_ev`, `ctx_seat`, `ctx_pos`, `ctx_enc.layers.K.*`, `ctx_norm` |
+
+All three share the trunk:
 
 | Tensor | What it is |
 |---|---|
@@ -24,22 +32,34 @@ Kestrel's network loader (`kestrel/core/src/net.cpp`) reads these tensors and re
 | `inp` | the input layer: the features, the four embeddings and one more input |
 | `blocks.K.0`, `blocks.K.1`, `blocks.K.3` | residual blocks: LayerNorm, Linear, GELU, Linear (any number of blocks) |
 | `norm`, `pi`, `v` | the final LayerNorm, the action logits and the value |
-| `sz_h`, `sz_z`, `sz_out.1`, `sz_out.3` | only for a size-head network (`--size-head`) |
+| `sz_h`, `sz_z`, `sz_out.1`, `sz_out.3` | only for a size-head network (`--size-head`, arch `mlp`) |
+
+A belief head (`belief.*`, trained with `--belief-weight`) is a training-only output; Kestrel skips it.
+
+**The inputs Kestrel builds:**
+- the standard features, plus the stack, tournament and bounty inputs of each game mode;
+- the seat angles (`--seat-angles`);
+- the history inputs (`--history N`): the hand's last N actions and every seat as tokens. Kestrel keeps the same
+  action log as the trainer (`Table::ev`, at most 64 actions a hand). An `mlp` network can read them flat; `attn`
+  needs them.
+
+`sets` reads the standard layout only (no seat angles or history), as in the trainer.
 
 **What you can change:**
-- the width (`hidden`, 512 in the released models), the number of blocks (4) and the embedding size (32), all set by
-  the tensor shapes;
+- the width (`hidden`, 512 in the released models), the number of blocks (4), the embedding size (32), the seat
+  network's width and the transformer's width and depth, all set by the tensor shapes;
 - the bet menu, ante, open-limping, players, stack depths, bounty;
 - the training: the recipe, the opponent pool, how long it trains, the starting checkpoint.
 
-`net.json` records the game settings, and Kestrel plays by them.
+`net.json` records the game settings, the network type (`arch`), the history length and the attention heads, and
+Kestrel plays by them.
 
-**What Kestrel cannot run:**
-- `--arch sets` or `--arch attn` (the trainer's Deep Sets and attention variants);
-- a network with history inputs (`--history`);
-- any other kind of model, such as a transformer, a Mamba sequence model or an external bot.
-
-These would need their forward pass added to `net.cpp`, and the self-test in step 4 would have to pass on them.
+**What Kestrel cannot run yet:**
+- the texture inputs (`--texture`): they read the board cards, which Kestrel does not pass to the network yet. The
+  loader says so;
+- any other kind of model, such as a sequence model over whole hands (the foundation model in
+  `research/docs/2026-11-27-poker-foundation-model.md` predicts how people act but does not choose actions, so it
+  is not a player), or an external bot.
 
 **The features are fixed.** `features()` in `net.cpp` rebuilds the trainer's feature vector, and refuses to run if its
 length differs from the network's `nfeat`. A new input feature has to be added in both places.
@@ -189,7 +209,7 @@ picks another folder. Installing a name that already exists replaces it.
 `.sha256`, it asks before installing.
 
 **Choosing the model:**
-- The new model appears in the Model box of a new table and in `GET /v1/models`.
+- The new model appears in the Model box of a new table and in `GET /v1/engines`.
 - Name it in `/v1/decide` (`"model": "my1"`) or with `kestreld play ... --model`.
 - Kestrel uses it for new tables when it is the default model: Settings in the desktop app (`default_model` in
   `settings.json`), or `kestreld serve --default-model my1`.
@@ -209,6 +229,8 @@ for anything you share.
 | Message | Cause |
 |---|---|
 | `unexpected tensor ...` | the network is not the family Kestrel runs (step 1), or carries an extra head |
+| `net.json: unknown arch ...` / `arch sets reads a feature layout it does not know` | an architecture or input mix Kestrel does not run (step 1) |
+| `net.json: the texture inputs ...` | trained with `--texture`; not supported yet |
 | `features: N features, the network reads M` | the network was trained with inputs `net.cpp` does not build (`--history`, or a new feature), or `net.json`'s feature settings differ from the training run's |
 | `net.json: input size mismatch` | `net.json` and `net.bin` disagree; export again |
 | `net.bin is shorter/longer than net.json says` | a truncated or mixed-up `net.bin`; export again |

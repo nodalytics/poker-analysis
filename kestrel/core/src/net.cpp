@@ -141,6 +141,43 @@ std::vector<float> features(const Table& T, const NetInfo& info, const TourneyCt
         push(cs[i]), push(sn[i]);
         for (int r : rel) push(cs[r]), push(sn[r]);
     }
+    if (info.history > 0) {  // the hand as tokens: its last actions, then every seat (research history_tokens)
+        const int H = info.history, nev = int(T.ev.size());
+        for (int k = 0; k < H; ++k) {  // the last H actions, oldest first, empty slots first (all zero)
+            const int idx = nev - H + k;
+            if (idx < 0) {
+                for (int q = 0; q < 9; ++q) push(0.0);
+                continue;
+            }
+            const auto& e = T.ev[idx];
+            const int r = ((int(e[0]) - i - 1) % P + P) % P;  // 0 .. P-2 the others after me, P-1 me
+            const int kind = int(e[2]);
+            push(1.0), push(float(r) / float(P - 1)), push(r == P - 1), push(e[1] / 3.0f);
+            for (int q = 0; q < 4; ++q) push(kind == q);
+            push(std::min(e[3] / 10.0f, 1.0f));
+        }
+        int n = 0;
+        for (int j = 0; j < P; ++j) n += T.stack[j] > 0;
+        std::vector<float> cs(P, 0.0f), sn(P, 0.0f);
+        for (int j = 0, rank = 0; j < P; ++j) {
+            if (T.stack[j] <= 0) continue;
+            const int k = n == 2 ? rank : (rank + 1) % n;
+            const float ang = 2.0f * 3.14159265358979f * float(k) / float(n);
+            cs[j] = std::cos(ang), sn[j] = std::sin(ang);
+            ++rank;
+        }
+        std::vector<int> order(rel);
+        order.push_back(i);  // the others after me, then me
+        for (int q = 0; q < P; ++q) {
+            const int j = order[q];
+            const float on = T.stack[j] > 0 ? 1.0f : 0.0f;
+            const float eq = ctx && j < int(ctx->eq0.size()) ? float(ctx->eq0[j]) * P : 0.0f;
+            const float behind = std::clamp((float(T.avail[j]) - c[j]) / float(STACK), 0.0f, 3.0f);
+            const float v[12] = {1.0f, float(j == i), float(q) / float(P - 1), float(!T.folded[j]), float(T.allin[j]),
+                                 c[j] / float(STACK), behind, eq, float(T.acted[j]), float(j == T.aggressor), cs[j], sn[j]};
+            for (float x : v) push(x * on);
+        }
+    }
     std::vector<float> t;
     auto L = T.legal(&t);
     const int S = T.menu().S, A = T.menu().A;
@@ -181,6 +218,15 @@ Net::Net(const std::string& dir) {
     info_.pre_strength = j["pre_strength"].get<std::vector<float>>();
     info_.size_head = j.value("size_head", false);
     info_.nbase = j.value("nbase", 0);
+    info_.arch = j.value("arch", std::string("mlp"));
+    info_.history = j["features"].value("history", 0);
+    info_.ctx_heads = j.value("ctx_heads", 4);
+    if (j["features"].value("texture", false))
+        throw std::runtime_error("net.json: the texture inputs (--texture) need the board, which Kestrel does not pass "
+                                 "to the network yet");
+    if (info_.arch != "mlp" && info_.arch != "sets" && info_.arch != "attn")
+        throw std::runtime_error("net.json: unknown arch " + info_.arch);
+    if (info_.arch == "attn" && info_.history <= 0) throw std::runtime_error("net.json: arch attn without history inputs");
 
     std::ifstream bf(dir + "/net.bin", std::ios::binary);
     if (!bf) throw std::runtime_error("no " + dir + "/net.bin");
@@ -205,7 +251,40 @@ Net::Net(const std::string& dir) {
         for (int d : shape) n *= size_t(d);
         auto data = read(n);
         auto lin_w = [&](Lin& L) { L.out = shape[0], L.in = shape[1], L.w = std::move(data); };
-        if (name.rfind("emb.", 0) == 0) {
+        auto ln_of = [&](LN& n, bool w) { (w ? n.w : n.b) = std::move(data); };
+        const bool is_w = name.size() > 7 && name.substr(name.size() - 7) == ".weight";
+        if (name.rfind("belief.", 0) == 0) {
+            continue;  // a training-only output (the belief head)
+        } else if (name == "tok.0.weight" || name == "tok.2.weight") {
+            lin_w(name[4] == '0' ? tok1_ : tok2_);
+        } else if (name == "tok.0.bias" || name == "tok.2.bias") {
+            (name[4] == '0' ? tok1_ : tok2_).b = std::move(data);
+        } else if (name == "ctx_ev.weight" || name == "ctx_seat.weight") {
+            lin_w(name == "ctx_ev.weight" ? ctx_ev_ : ctx_seat_);
+            d_ctx_ = shape[0];
+        } else if (name == "ctx_ev.bias" || name == "ctx_seat.bias") {
+            (name == "ctx_ev.bias" ? ctx_ev_ : ctx_seat_).b = std::move(data);
+        } else if (name == "ctx_pos") {
+            ctx_pos_ = std::move(data);
+        } else if (name == "ctx_norm.weight" || name == "ctx_norm.bias") {
+            ln_of(ctx_norm_, is_w);
+        } else if (name.rfind("ctx_enc.layers.", 0) == 0) {
+            const int k = std::stoi(name.substr(15));
+            if (int(enc_.size()) <= k) enc_.resize(k + 1);
+            auto& L = enc_[k];
+            const std::string part = name.substr(name.find('.', 15) + 1);
+            if (part == "self_attn.in_proj_weight") lin_w(L.qkv);
+            else if (part == "self_attn.in_proj_bias") L.qkv.b = std::move(data);
+            else if (part == "self_attn.out_proj.weight") lin_w(L.out);
+            else if (part == "self_attn.out_proj.bias") L.out.b = std::move(data);
+            else if (part == "linear1.weight") lin_w(L.l1);
+            else if (part == "linear1.bias") L.l1.b = std::move(data);
+            else if (part == "linear2.weight") lin_w(L.l2);
+            else if (part == "linear2.bias") L.l2.b = std::move(data);
+            else if (part == "norm1.weight" || part == "norm1.bias") ln_of(L.n1, is_w);
+            else if (part == "norm2.weight" || part == "norm2.bias") ln_of(L.n2, is_w);
+            else throw std::runtime_error("unexpected tensor " + name);
+        } else if (name.rfind("emb.", 0) == 0) {
             int s = name[4] - '0';
             emb_rows_[s] = shape[0], emb_dim_ = shape[1], emb_[s] = std::move(data);
         } else if (name == "inp.weight") {
@@ -245,7 +324,43 @@ Net::Net(const std::string& dir) {
         }
     }
     if (bf.peek() != EOF) throw std::runtime_error("net.bin is longer than net.json says");
-    const int nin = info_.size_head ? info_.nbase : info_.nfeat;
+    int nin = info_.size_head ? info_.nbase : info_.nfeat;
+    if (info_.arch == "sets") {  // where each other seat's inputs sit (research seat_layout)
+        const int P = info_.players, R = P - 1, A = info_.actions, S = A - 3;
+        if (tok1_.w.empty() || tok2_.w.empty()) throw std::runtime_error("net.json: arch sets without its seat network");
+        int at = P + 4 + 10;
+        std::vector<std::vector<int>> cols;
+        auto group = [&](int from) {
+            std::vector<int> c(R);
+            for (int k = 0; k < R; ++k) c[k] = from + k;
+            cols.push_back(c);
+        };
+        for (int k = 0; k < 5; ++k) group(at + k * R);
+        at += 5 * R;
+        if (info_.feat_stacks || info_.feat_tourney) group(at + 1), at += 1 + R + 1;
+        if (info_.feat_tourney) {
+            at += P;
+            if (info_.feat_bounty > 0) group(at + 1), at += 1 + R;
+            group(at + 1), at += 1 + R + 1;
+        }
+        if (at + A + S != info_.nfeat || info_.feat_seat_angles || info_.history > 0)
+            throw std::runtime_error("net.json: arch sets reads a feature layout it does not know");
+        tok_idx_.assign(R, std::vector<int>(cols.size()));
+        std::vector<uint8_t> in_tok(info_.nfeat, 0);
+        for (size_t c = 0; c < cols.size(); ++c)
+            for (int k = 0; k < R; ++k) tok_idx_[k][c] = cols[c][k], in_tok[cols[c][k]] = 1;
+        glob_idx_.clear();
+        for (int q = 0; q < info_.nfeat; ++q)
+            if (!in_tok[q]) glob_idx_.push_back(q);
+        if (tok1_.in != int(cols.size()) + R) throw std::runtime_error("net.json: the seat network's input size");
+        nin = int(glob_idx_.size()) + 2 * tok2_.out;
+    } else if (info_.arch == "attn") {
+        const int P = info_.players, H = info_.history;
+        if (enc_.empty() || ctx_ev_.in != 9 || ctx_seat_.in != 12 || int(ctx_pos_.size()) != (H + P) * d_ctx_ ||
+            d_ctx_ % info_.ctx_heads)
+            throw std::runtime_error("net.json: arch attn's context network does not match its history inputs");
+        nin = info_.nfeat - (H * 9 + P * 12) + 2 * d_ctx_;
+    }
     if (inp_.in != nin + 4 * emb_dim_ + 1) throw std::runtime_error("net.json: input size mismatch");
     if (info_.size_head && (sz_h_.w.empty() || sz_z_.w.empty() || sz1_.w.empty() || sz2_.w.empty() || pi_.out != 4))
         throw std::runtime_error("net.json: a size-head network without its size head");
@@ -306,12 +421,12 @@ void linear_batch(const std::vector<float>& w, const std::vector<float>& b, int 
 void Net::forward_batch(int B, const float* feat, const int* bk, const int* street, const float* st, float* logits,
                         float* value) const {
     const int nf = info_.nfeat, nin = inp_.in, H = hidden_;
-    const int nx = info_.size_head ? info_.nbase : nf;  // the inputs the trunk reads
-    std::vector<float> X(size_t(B) * nin), h(size_t(B) * H), a(size_t(B) * H), b(size_t(B) * H);
+    std::vector<float> X(size_t(B) * nin), h(size_t(B) * H), a(size_t(B) * H), b(size_t(B) * H), xi;
     for (int i = 0; i < B; ++i) {
         float* x = X.data() + size_t(i) * nin;
-        std::copy(feat + size_t(i) * nf, feat + size_t(i) * nf + nx, x);
-        int at = nx;
+        trunk_input(feat + size_t(i) * nf, nf, xi);
+        std::copy(xi.begin(), xi.end(), x);
+        int at = int(xi.size());
         for (int s = 0; s < 4; ++s) {
             int row = std::min(bk[i * 4 + s], emb_rows_[s] - 1);
             float on = street[i] >= s ? 1.0f : 0.0f;
@@ -368,9 +483,109 @@ void Net::size_logits(const float* a, const float* feat, int nfeat, int street, 
     for (int k = 0; k < S; ++k) out[2 + k] = t[2] + (anyl ? g[k] - lse : -1e9f);
 }
 
+void Net::seat_set(const float* feat, std::vector<float>& x) const {
+    const int R = int(tok_idx_.size()), d = int(tok_idx_[0].size()), T = tok2_.out;
+    std::vector<float> in(d + R), u(tok1_.out), t(T), sum(T, 0.0f), mx(T, -INFINITY);
+    auto gelu = [](float z) { return 0.5f * z * (1.0f + std::erf(z * 0.70710678118654752f)); };
+    for (int k = 0; k < R; ++k) {
+        for (int c = 0; c < d; ++c) in[c] = feat[tok_idx_[k][c]];
+        for (int q = 0; q < R; ++q) in[d + q] = q == k;  // the seat's position relative to me
+        linear(tok1_.w, tok1_.b, tok1_.out, tok1_.in, in.data(), u.data());
+        for (auto& z : u) z = gelu(z);
+        linear(tok2_.w, tok2_.b, T, tok2_.in, u.data(), t.data());
+        for (int q = 0; q < T; ++q) t[q] = gelu(t[q]), sum[q] += t[q], mx[q] = std::max(mx[q], t[q]);
+    }
+    x.clear();
+    for (int q : glob_idx_) x.push_back(feat[q]);
+    x.insert(x.end(), sum.begin(), sum.end());
+    x.insert(x.end(), mx.begin(), mx.end());
+}
+
+void Net::context(const float* feat, int nfeat, std::vector<float>& x) const {
+    const int H = info_.history, P = info_.players, D = d_ctx_, N = H + P, A = info_.actions;
+    const int cut = nfeat - A - (A - 3), w = H * 9 + P * 12, from = cut - w;
+    const int nh = info_.ctx_heads, hd = D / nh;
+    std::vector<float> y(size_t(N) * D), a(D), qkv(size_t(N) * 3 * D), o(D), z(D), f1(enc_.empty() ? 0 : enc_[0].l1.out);
+    std::vector<uint8_t> valid(N);
+    for (int t = 0; t < N; ++t) {
+        const bool ev = t < H;
+        const float* in = feat + from + (ev ? t * 9 : H * 9 + (t - H) * 12);
+        valid[t] = in[0] > 0.5f;
+        const Lin& L = ev ? ctx_ev_ : ctx_seat_;
+        linear(L.w, L.b, D, L.in, in, y.data() + size_t(t) * D);
+        for (int q = 0; q < D; ++q) y[size_t(t) * D + q] += ctx_pos_[size_t(t) * D + q];
+    }
+    const float scale = 1.0f / std::sqrt(float(hd));
+    std::vector<float> sc(N);
+    for (auto& L : enc_) {
+        for (int t = 0; t < N; ++t) {  // q, k, v of every token, from its pre-norm
+            layernorm(L.n1.w, L.n1.b, y.data() + size_t(t) * D, a.data(), D);
+            linear(L.qkv.w, L.qkv.b, 3 * D, D, a.data(), qkv.data() + size_t(t) * 3 * D);
+        }
+        std::vector<float> att(size_t(N) * D);
+        for (int t = 0; t < N; ++t) {
+            for (int h = 0; h < nh; ++h) {
+                const float* q = qkv.data() + size_t(t) * 3 * D + h * hd;
+                float mx = -INFINITY;
+                for (int u = 0; u < N; ++u) {
+                    if (!valid[u]) {
+                        sc[u] = -INFINITY;
+                        continue;
+                    }
+                    const float* k = qkv.data() + size_t(u) * 3 * D + D + h * hd;
+                    float s = 0;
+                    for (int e = 0; e < hd; ++e) s += q[e] * k[e];
+                    sc[u] = s * scale, mx = std::max(mx, sc[u]);
+                }
+                double zs = 0;
+                for (int u = 0; u < N; ++u) zs += sc[u] = valid[u] ? std::exp(sc[u] - mx) : 0.0f;
+                float* out = att.data() + size_t(t) * D + h * hd;
+                for (int u = 0; u < N; ++u) {
+                    if (!valid[u]) continue;
+                    const float p = float(sc[u] / zs);
+                    const float* v = qkv.data() + size_t(u) * 3 * D + 2 * D + h * hd;
+                    for (int e = 0; e < hd; ++e) out[e] += p * v[e];
+                }
+            }
+        }
+        for (int t = 0; t < N; ++t) {
+            float* yt = y.data() + size_t(t) * D;
+            linear(L.out.w, L.out.b, D, D, att.data() + size_t(t) * D, o.data());
+            for (int q = 0; q < D; ++q) yt[q] += o[q];
+            layernorm(L.n2.w, L.n2.b, yt, a.data(), D);
+            linear(L.l1.w, L.l1.b, L.l1.out, D, a.data(), f1.data());
+            for (auto& v : f1) v = std::max(v, 0.0f);
+            linear(L.l2.w, L.l2.b, D, L.l2.in, f1.data(), z.data());
+            for (int q = 0; q < D; ++q) yt[q] += z[q];
+        }
+    }
+    std::vector<float> mean(D, 0.0f), me(D);
+    int nv = 0;
+    for (int t = 0; t < N; ++t) {
+        layernorm(ctx_norm_.w, ctx_norm_.b, y.data() + size_t(t) * D, a.data(), D);
+        if (valid[t]) {
+            ++nv;
+            for (int q = 0; q < D; ++q) mean[q] += a[q];
+        }
+        if (t == N - 1) me = a;  // my own seat's token (the last)
+    }
+    for (auto& v : mean) v /= float(std::max(nv, 1));
+    x.assign(feat, feat + from);
+    x.insert(x.end(), mean.begin(), mean.end());
+    x.insert(x.end(), me.begin(), me.end());
+    x.insert(x.end(), feat + cut, feat + nfeat);
+}
+
+void Net::trunk_input(const float* feat, int nfeat, std::vector<float>& x) const {
+    if (info_.arch == "sets") return seat_set(feat, x);
+    if (info_.arch == "attn") return context(feat, nfeat, x);
+    x.assign(feat, feat + (info_.size_head ? info_.nbase : nfeat));
+}
+
 void Net::forward(const std::vector<float>& feat, const std::array<int, 4>& bk, int street, float st,
                   std::vector<float>& logits, float& value, std::vector<float>* hidden) const {
-    std::vector<float> x(feat.begin(), feat.begin() + (info_.size_head ? info_.nbase : int(feat.size())));
+    std::vector<float> x;
+    trunk_input(feat.data(), int(feat.size()), x);
     for (int s = 0; s < 4; ++s) {
         int row = std::min(bk[s], emb_rows_[s] - 1);
         float on = street >= s ? 1.0f : 0.0f;
