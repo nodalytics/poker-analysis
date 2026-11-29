@@ -240,6 +240,22 @@ already near what its opponents' folding makes right. (`results/read/stage1.json
 score each human decision against nm28's policy and values: the deviation (where they differ, and by how much) and its
 cost (the expected value lost against nm28's choice), summed per player by spot type as a leak report.
 
+## Leak reports, version 1 (pre-registered 2026-11-29)
+
+`scripts/leak_report.py`. A human's hole cards are known only at showdown, so version 1 compares **pre-flop
+frequencies**, not single decisions. Each pre-flop decision at a 6-handed table (no straddles) falls in a spot:
+position from the button (BTN, CO, MP, UTG, SB, BB) × first in / limped / facing one raise / facing a 3-bet or more.
+nm28 (6-max cash) playing itself at 6-handed tables of its own game gives the reference frequencies of fold, call
+(or check) and raise in each spot. A player's deviation $D$ is the total variation between their frequencies (shrunk
+to the population's with 10 pseudo-decisions per spot) and nm28's, averaged over their decisions. Their leak report
+lists the three spots with the largest weighted deviation.
+
+**Rule:** each player's hands are split in time order. Over players with at least 200 hands in each half, the rank
+correlation between $D$ on the first half and the win rate (bb/100) on the second half must be below 0 (95% bootstrap
+interval over players), **and** below the same correlation for $D_{pop}$, the deviation from the population's
+frequencies. Otherwise the report says only "plays unlike most players", not "leaks against a strong reference".
+Kept: the reports are worth building on (version 2: decisions at showdown, costs from nm28's values).
+
 ## Next
 
 Stage 1: a decoder-only transformer of about 25 M parameters (Kronos-small's size) pretrained on the shards, scored on
