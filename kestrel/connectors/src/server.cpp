@@ -39,6 +39,7 @@
 #include "kestrel/ninemax_spot.hpp"
 #include "kestrel/practice.hpp"
 #include "kestrel/models.hpp"
+#include "kestrel/behaviour.hpp"
 #include "kestrel/session.hpp"
 
 namespace kestrel {
@@ -437,6 +438,23 @@ int serve(const ServeOptions& o) {
             reply(res, {{"hands", db->hands(int_param(req, "session", 0, 0, 1 << 30),
                                             req.has_param("connector") ? req.get_param_value("connector") : "",
                                             int_param(req, "limit", 100, 1, 1000), int_param(req, "offset", 0, 0, 1 << 30))}});
+        } catch (const std::exception& e) {
+            reply(res, {{"error", e.what()}}, 500);
+        }
+    });
+    // collusion: soft play between pairs of the other players, from the whole-table records (behaviour.hpp)
+    srv.Get("/v1/collusion", [&](const httplib::Request& req, httplib::Response& res) {
+        if (!db) return reply(res, {{"error", "no database"}}, 404);
+        try {
+            std::string me;
+            auto t = db->tables(req.has_param("connector") ? req.get_param_value("connector") : "", &me);
+            auto pairs = to_json(soft_play(t, me));
+            json flagged = json::array();
+            for (auto& p : pairs)
+                if (p["flagged"].get<bool>()) flagged.push_back(p["pair"]);
+            reply(res, {{"hands", t.size()}, {"me", me}, {"flagged", flagged}, {"pairs", pairs},
+                        {"method", "soft play: each pair's bets into and folds to the partner after the flop, against "
+                                   "logistic main effects, in both directions; Holm over pairs at 0.05"}});
         } catch (const std::exception& e) {
             reply(res, {{"error", e.what()}}, 500);
         }
