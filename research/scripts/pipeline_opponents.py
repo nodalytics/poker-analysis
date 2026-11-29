@@ -48,6 +48,9 @@ class Style(nn.Module):
     def __init__(self, base, p):
         super().__init__()
         self.base, self.p = base, dict(zip(KEYS, p))
+        for k in ("texture", "seat_angles", "history"):  # the input blocks base reads (play() strips the others)
+            if hasattr(base, k):
+                setattr(self, k, getattr(base, k))
 
     def forward(self, feat, bk, street, st):
         lg, v = self.base(feat, bk, street, st)
