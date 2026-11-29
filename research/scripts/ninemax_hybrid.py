@@ -143,8 +143,9 @@ def main():
     }
     pn = os.path.basename(args.post.rstrip("/"))
     defenders = {pn: post, "hybrid-zero": Hybrid(pre, post, P, "zero"), "hybrid-pko": Hybrid(pre, post, P, "pko")}
-    if getattr(pre, "menu_name", None) != getattr(post, "menu_name", None):  # a hybrid needs one menu: post's alone
-        defenders = {pn: post}
+    same_inputs = all(getattr(pre, k, None) == getattr(post, k, None) for k in ("history", "seat_angles", "texture"))
+    if getattr(pre, "menu_name", None) != getattr(post, "menu_name", None) or not same_inputs:
+        defenders = {pn: post}  # a hybrid needs one menu and one set of inputs: post's alone (as for nm52's history)
     res = {"hands": args.hands, "pre": args.pre, "post": args.post, "head_up": {}, "fold_to_allin": {}}
     os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
 
