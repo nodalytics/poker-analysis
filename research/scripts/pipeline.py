@@ -34,6 +34,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+import zlib
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # research/
 REPO_SLUG = "nodalytics/poker-analysis"
@@ -52,7 +53,7 @@ BASE_TRAIN = {
 }  # fmt: skip
 # the fields each check type takes; consistency, opponent-model and sizes are reports (they always pass)
 CHECKS = {
-    "seqtest": {"against", "early", "pass", "max", "looks", "alpha", "margin"},
+    "seqtest": {"against", "early", "pass", "max", "looks", "alpha", "margin", "seed"},
     "exploit": {"minutes", "limit", "seeds"},
     "bluffers": {"early", "unit", "bluffers", "pass"},
     "opponents": {"against", "hands", "baseline", "tolerance", "rule"},
@@ -319,6 +320,12 @@ def cmd_validate(a):
 # ---------------------------------------------------------------------------------------------------- running
 
 
+def deal_seed(name):
+    """The deals of a run's head-to-head matches: fixed by the run's name (a rerun replays them) and different for
+    every run, so no two runs are judged on the same deals (until 2026-11-29 every run replayed seed 2026's)."""
+    return 100_000 + zlib.crc32(name.encode()) % 900_000
+
+
 class Stopped(Exception):
     pass
 
@@ -487,7 +494,8 @@ class Run:
         if typ == "seqtest":
             cmd = [PY, "scripts/seqtest.py", "match", run, f"blueprint/{c['against']}", "--max", str(c.get("max", 40000)),
                    "--looks", str(c.get("looks", 8)), "--alpha", str(c.get("alpha", 0.025)),
-                   "--margin", str(c.get("margin", 0.5)), "--out", out]  # fmt: skip
+                   "--margin", str(c.get("margin", 0.5)), "--seed", str(c.get("seed", deal_seed(self.name))),
+                   "--out", out]  # fmt: skip
             if "early" in c:
                 cmd += ["--early", str(c["early"])]
             self.sh(cmd, f"{cid}.log", gpu, timeout_min=240)
