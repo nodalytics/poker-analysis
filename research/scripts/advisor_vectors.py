@@ -30,7 +30,7 @@ import torch.nn.functional as F
 from icm import icm
 from ninemax_engine import BB, MENUS, RULES, Dealer, Menu, Tables, strength
 from ninemax_eval import load
-from ninemax_selfplay import FEAT, context, features, masked, split_pay, start_equity
+from ninemax_selfplay import FEAT, board_of, context, features, masked, split_pay, start_equity
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 P = 9
@@ -79,6 +79,7 @@ def main():
         "menu": menu_name, "menu_def": MENUS[menu_name],
         **({"size_head": True, "nbase": cfg["nbase"]} if sh else {}),
         "ante_bb": RULES["ante"], "open_limp": RULES["open_limp"],
+        **({"rake": RULES["rake"], "rake_cap_bb": RULES["rake_cap_bb"]} if RULES["rake"] else {}),
         "features": {"stacks": FEAT["stacks"] is not None, "tourney": FEAT["tourney"], "bounty": FEAT["bounty"],
                      "seat_angles": FEAT["seat_angles"], "history": FEAT["history"], "texture": FEAT["texture"]},
         "arch": getattr(net, "arch", "mlp"),
@@ -94,6 +95,7 @@ def main():
         stacks, pay = context(1, P, dev)
         bk, rk, cd = dealer.deal(1, cards=True)
         T = Tables(1, P, menu, dev, stacks=stacks)
+        T.board = board_of(cd, P, dev)  # the texture inputs read the board (zeros without it)
         if pay is not None:
             T.pay, T.eq0 = pay.float(), start_equity(T.stack, pay)
         reg, bty = split_pay(pay)

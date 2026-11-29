@@ -126,6 +126,29 @@ std::vector<float> features(const Table& T, const NetInfo& info, const TourneyCt
         float share = std::max(float(T.stack[i]) / tot, 1e-6f);
         push(std::clamp(float(ctx->eq0[i]) / share, 0.0f, 5.0f));
     }
+    if (info.feat_texture) {  // the betting so far per street, then the board's texture (research board_texture)
+        for (int s = 0; s < 4; ++s)
+            for (int k = 0; k < 3; ++k) push(std::min(float(T.hist[s][k]) / 4.0f, 1.0f));
+        const int shown = std::array<int, 4>{0, 3, 4, 5}[T.street()];
+        if (int(T.board.size()) < shown)
+            throw std::invalid_argument("features: a texture network needs the board cards (Table::board)");
+        int rc[13] = {0}, sc[4] = {0}, top = -1;
+        for (int k = 0; k < shown; ++k) ++rc[T.board[k] / 4], ++sc[T.board[k] % 4], top = std::max(top, T.board[k] / 4);
+        int present[14], distinct = 0, pair = 0, trips = 0, broad = 0, smax = 0, win = 0;
+        present[0] = rc[12] > 0;  // the ace also low
+        for (int r = 0; r < 13; ++r)
+            present[r + 1] = rc[r] > 0, distinct += rc[r] > 0, pair |= rc[r] >= 2, trips |= rc[r] >= 3;
+        for (int r = 8; r < 13; ++r) broad += rc[r];
+        for (int u = 0; u < 4; ++u) smax = std::max(smax, sc[u]);
+        for (int w = 0; w + 5 <= 14; ++w) {
+            int n = 0;
+            for (int q = 0; q < 5; ++q) n += present[w + q];
+            win = std::max(win, n);
+        }
+        const float on = shown > 0 ? 1.0f : 0.0f;
+        push(on * smax / 5.0f), push(on * pair), push(on * trips), push(on * distinct / 5.0f), push(on * win / 5.0f);
+        push(on * std::max(top, 0) / 12.0f), push(on * broad / 5.0f);
+    }
     if (info.feat_seat_angles) {  // (cos, sin) of 2 pi k / n, k the position among the n seated from the button
         int n = 0;
         for (int j = 0; j < P; ++j) n += T.stack[j] > 0;
@@ -211,6 +234,8 @@ Net::Net(const std::string& dir) {
     info_.menu = j["menu"];
     info_.rules.ante_bb = j.value("ante_bb", 0.0);
     info_.rules.open_limp = j.value("open_limp", true);
+    info_.rules.rake = j.value("rake", 0.0);
+    info_.rules.rake_cap_bb = j.value("rake_cap_bb", 0.0);
     info_.feat_stacks = j["features"].value("stacks", false);
     info_.feat_tourney = j["features"].value("tourney", false);
     info_.feat_bounty = j["features"].value("bounty", 0.0);
@@ -221,9 +246,7 @@ Net::Net(const std::string& dir) {
     info_.arch = j.value("arch", std::string("mlp"));
     info_.history = j["features"].value("history", 0);
     info_.ctx_heads = j.value("ctx_heads", 4);
-    if (j["features"].value("texture", false))
-        throw std::runtime_error("net.json: the texture inputs (--texture) need the board, which Kestrel does not pass "
-                                 "to the network yet");
+    info_.feat_texture = j["features"].value("texture", false);
     if (info_.arch != "mlp" && info_.arch != "sets" && info_.arch != "attn")
         throw std::runtime_error("net.json: unknown arch " + info_.arch);
     if (info_.arch == "attn" && info_.history <= 0) throw std::runtime_error("net.json: arch attn without history inputs");

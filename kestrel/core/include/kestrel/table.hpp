@@ -18,6 +18,9 @@ struct Rules {
     // first in before the flop with at least 6 players still to act behind (UTG, UTG+1 at a full table) and at least
     // this many big blinds: no all-in, open small instead (the partner's rule, 2026-11-19; 0: off)
     double early_shove_bb = 0.0;
+    // cash games: this share of a pot that saw a flop, at most rake_cap_bb big blinds (0: no cap), is taken from the
+    // winners in proportion to what they win (research ninemax_engine RULES["rake"])
+    double rake = 0.0, rake_cap_bb = 0.0;
 };
 
 struct Menu {
@@ -58,6 +61,11 @@ class Table {
     // chips owed for a fold or call, over the pot before the move); at most kMaxEvents, the last slot then overwritten
     static constexpr int kMaxEvents = 64;
     std::vector<std::array<float, 4>> ev;
+    // the betting so far, per street: full raises, calls of a bet, checks (the texture inputs, research Tables.hist)
+    std::array<std::array<int, 3>, 4> hist{};
+    // the board cards (rank * 4 + suit), all five when the dealer knows them or as many as are shown: set by whoever
+    // deals or replays the hand; only the texture inputs read it, and only the cards the street shows
+    std::vector<int> board;
     std::vector<uint8_t> needs() const;
     std::vector<float> targets() const;
     const Menu& menu() const { return menu_; }

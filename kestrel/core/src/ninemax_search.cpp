@@ -42,6 +42,7 @@ void softmax_legal(float* lg, const uint8_t* legal, int A) {
 }
 
 struct Deal {
+    std::array<int, 5> board{};          // the whole board: the cards shown, then this deal's
     std::vector<std::array<int, 4>> bk;  // every seat's buckets, pre-flop .. river
     std::vector<int> rank;               // every seat's showdown rank (lower wins)
 };
@@ -83,6 +84,7 @@ SearchResult ninemax_search(const Net& net, const Table& T, const TourneyCtx& ct
         std::array<int, 5> full{};
         for (size_t k = 0; k < 5; ++k) full[k] = k < board.size() ? board[k] : d[at++];
         Deal& D = deals[n];
+        D.board = full;
         D.bk.assign(P, {0, 0, 0, 0});
         D.rank.assign(P, std::numeric_limits<int>::max());
         for (int s = 0; s < P; ++s) {
@@ -146,7 +148,10 @@ SearchResult ninemax_search(const Net& net, const Table& T, const TourneyCtx& ct
     const int C = C0 + (exploit ? 1 : 0);  // continuation C0: the opponents as their profiles say (exploitation)
     const size_t R = size_t(M) * C * N;  // row r: move r / (C N), continuation (r / N) % C, deal r % N
     std::vector<Table> tabs(R, T);
-    for (size_t r = 0; r < R; ++r) tabs[r].step(moves[r / (size_t(C) * N)]);
+    for (size_t r = 0; r < R; ++r) {
+        tabs[r].board.assign(deals[r % N].board.begin(), deals[r % N].board.end());  // its deal's future cards
+        tabs[r].step(moves[r / (size_t(C) * N)]);
+    }
     double chips = 0;
     for (int s = 0; s < P; ++s) chips += double(T.stack[s]);
     const bool tourney = !ctx.pay.empty();

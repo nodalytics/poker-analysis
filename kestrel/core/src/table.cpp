@@ -221,6 +221,11 @@ void Table::step_to(int64_t total) {
 void Table::commit(int i, bool fold, bool call, int64_t total, int kind) {
     int64_t stk = avail[i];
     {
+        const bool owed = bet > contrib[i];  // before the move: a call pays, a "call" of nothing is a check
+        const bool full0 = !fold && !call && total - bet >= last_raise;
+        hist[street_][0] += full0;
+        hist[street_][1] += call && owed;
+        hist[street_][2] += call && !owed;
         int64_t pot = dead;
         for (auto x : contrib) pot += x;
         const float pot0 = float(std::max<int64_t>(pot, 1));
@@ -281,6 +286,13 @@ std::vector<double> Table::payoffs(const std::vector<int>& ranks) const {
         for (int j = 0; j < P_; ++j)
             if (!folded[j] && ranks[j] == bl) win[j] += double(dead) / std::max(n, 1);
         c[1] += double(dead);
+    }
+    if (rules_.rake > 0 && (street_ > 0 || showdown_)) {  // no flop, no drop
+        double pot = 0;
+        for (double w : win) pot += w;
+        double rake = pot * rules_.rake;
+        if (rules_.rake_cap_bb > 0) rake = std::min(rake, rules_.rake_cap_bb * double(BB));
+        for (auto& w : win) w *= 1.0 - rake / std::max(pot, 1.0);
     }
     for (int j = 0; j < P_; ++j) win[j] -= c[j];
     return win;

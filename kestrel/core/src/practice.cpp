@@ -201,6 +201,7 @@ void PracticeTournament::play_hand(const std::function<void(const json&)>& emit,
     for (int s = 0; s < 9; ++s)
         if (who[s] >= 0) hole[s] = {deck[d], deck[d + 1]}, d += 2;
     std::vector<int> board(deck.begin() + d, deck.begin() + d + 5);
+    T.board = board;  // the texture inputs read the cards each street shows
     std::vector<std::array<int, 4>> bk(9);
     std::vector<int> rank(9, 1 << 30);
     for (int s = 0; s < 9; ++s) {
