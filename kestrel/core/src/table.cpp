@@ -207,7 +207,7 @@ void Table::step(int a) {
     int64_t total = size ? int64_t(t[a - 2]) : stk;
     if (call) total = std::min(bet, stk);
     if (fold) total = contrib[i];
-    commit(i, fold, call, total);
+    commit(i, fold, call, total, fold ? 0 : call ? 1 : size ? 2 : 3);
 }
 
 void Table::step_to(int64_t total) {
@@ -215,11 +215,20 @@ void Table::step_to(int64_t total) {
     const int i = actor_;
     total = std::min(total, avail[i]);
     if (total <= bet) return step(1);
-    commit(i, false, false, total);
+    commit(i, false, false, total, total >= avail[i] ? 3 : 2);
 }
 
-void Table::commit(int i, bool fold, bool call, int64_t total) {
+void Table::commit(int i, bool fold, bool call, int64_t total, int kind) {
     int64_t stk = avail[i];
+    {
+        int64_t pot = dead;
+        for (auto x : contrib) pot += x;
+        const float pot0 = float(std::max<int64_t>(pot, 1));
+        const float sz = fold || call ? float(std::max<int64_t>(bet - contrib[i], 0)) / pot0 : float(total - bet) / pot0;
+        const std::array<float, 4> e{float(i), float(street_), float(kind), sz};
+        if (int(ev.size()) < kMaxEvents) ev.push_back(e);
+        else ev.back() = e;
+    }
     int64_t inc = total - bet;
     bool full = !fold && !call && inc >= last_raise;
     if (fold) folded[i] = 1;

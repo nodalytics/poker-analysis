@@ -80,7 +80,9 @@ def main():
         **({"size_head": True, "nbase": cfg["nbase"]} if sh else {}),
         "ante_bb": RULES["ante"], "open_limp": RULES["open_limp"],
         "features": {"stacks": FEAT["stacks"] is not None, "tourney": FEAT["tourney"], "bounty": FEAT["bounty"],
-                     "seat_angles": FEAT["seat_angles"]},
+                     "seat_angles": FEAT["seat_angles"], "history": FEAT["history"], "texture": FEAT["texture"]},
+        "arch": getattr(net, "arch", "mlp"),
+        **({"ctx_heads": net.ctx_enc.layers[0].self_attn.num_heads} if hasattr(net, "ctx_enc") else {}),
         "pre_strength": r6(dealer.pre_strength.tolist()),
         "source": a.model,
     }  # fmt: skip

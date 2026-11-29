@@ -53,6 +53,11 @@ class Table {
     int64_t dead = 0, bet = BB, last_raise = BB;
     int raises = 0, pre_raises = 0, aggressor = -1;
     bool hu = false;
+    // every action of the hand in order (the history inputs, research ninemax_engine Tables.ev): seat, street, kind
+    // (0 fold, 1 check or call, 2 bet or raise, 3 all-in) and size (chips put in beyond the bet before it, or the
+    // chips owed for a fold or call, over the pot before the move); at most kMaxEvents, the last slot then overwritten
+    static constexpr int kMaxEvents = 64;
+    std::vector<std::array<float, 4>> ev;
     std::vector<uint8_t> needs() const;
     std::vector<float> targets() const;
     const Menu& menu() const { return menu_; }
@@ -64,7 +69,7 @@ class Table {
 
   private:
     void advance();
-    void commit(int i, bool fold, bool call, int64_t total);
+    void commit(int i, bool fold, bool call, int64_t total, int kind);
     int P_;
     Menu menu_;
     Rules rules_;

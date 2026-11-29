@@ -14,6 +14,10 @@ struct NetInfo {
     bool feat_stacks = false, feat_tourney = false;
     double feat_bounty = 0;
     bool feat_seat_angles = false;  // each seat's position from the button as an angle (research seat_angles)
+    std::string arch = "mlp";  // "mlp", "sets" (the other seats as a set, Deep Sets) or "attn" (a transformer reads
+                               // the history inputs); research NineNet
+    int history = 0;           // the history inputs: this many last actions, then every seat, as tokens (0: none)
+    int ctx_heads = 4;         // arch attn: attention heads
     bool size_head = false;  // plan B: fold/call/raise/all-in, then a size scored by g(h, size) (research SizeHeadNet)
     int nbase = 0;           // a size-head network's inputs before the 2 x S size columns  // progressive knockouts: the share of the money in bounties the network trained with (0: none)
     std::vector<float> pre_strength;
@@ -79,6 +83,28 @@ class Net {
     Lin sz_h_, sz_z_, sz1_, sz2_;  // the size head: g = sz2(gelu(sz1(gelu(sz_h(h) + sz_z(z)))))
     // the joint logits of a size-head network from its last hidden layer a and its inputs
     void size_logits(const float* a, const float* feat, int nfeat, int street, float* logits) const;
+    // arch sets: each other seat's inputs (tok_idx_, one row per seat) with its position read by tok1_, tok2_ (GELU
+    // after each), pooled by sum and max; glob_idx_ the other inputs, kept as they are
+    std::vector<std::vector<int>> tok_idx_;
+    std::vector<int> glob_idx_;
+    Lin tok1_, tok2_;
+    // arch attn: action tokens (ctx_ev_) and seat tokens (ctx_seat_) plus a learnt position (ctx_pos_), through
+    // pre-norm transformer layers (ReLU feed-forward), a final norm; the mean over the valid tokens and my own seat's
+    // token replace the history inputs
+    struct EncLayer {
+        LN n1, n2;
+        Lin qkv, out, l1, l2;
+    };
+    Lin ctx_ev_, ctx_seat_;
+    std::vector<float> ctx_pos_;
+    std::vector<EncLayer> enc_;
+    LN ctx_norm_;
+    int d_ctx_ = 0;
+    // the trunk's inputs (before the card embeddings) from the features: the features themselves, or as the arch reads
+    // them (sets, attn)
+    void trunk_input(const float* feat, int nfeat, std::vector<float>& x) const;
+    void context(const float* feat, int nfeat, std::vector<float>& x) const;
+    void seat_set(const float* feat, std::vector<float>& x) const;
     std::vector<LN> bln_;
     std::vector<Lin> b1_, b2_;
     LN norm_;
