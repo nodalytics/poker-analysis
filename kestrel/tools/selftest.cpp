@@ -68,6 +68,11 @@ int main(int argc, char** argv) {
         std::string w0 = "hand " + std::to_string(h++);
         std::vector<int64_t> stacks = H["stacks"].get<std::vector<int64_t>>();
         Table T(stacks, menu, info.rules);
+        if (H.contains("cards")) {  // the deal: the hole cards, then the board (research board_of)
+            auto cd = H["cards"].get<std::vector<int>>();
+            const size_t at = 2 * stacks.size();
+            if (cd.size() >= at + 5) T.board.assign(cd.begin() + at, cd.begin() + at + 5);
+        }
         TourneyCtx ctx;
         if (!H["pay"].is_null()) {
             ctx.pay = H["pay"].get<std::vector<double>>();
@@ -252,6 +257,7 @@ int main(int argc, char** argv) {
         Rules adapter = info.rules;  // ninemax_decide applies the early-shove rule to its own moves; so does this reference
         adapter.early_shove_bb = 15.0;
         Table T(stacks, menu, adapter);
+        T.board.assign(deck.begin() + d, deck.begin() + d + 5);  // the reference sees the board, as the platform does
         const int nb[4] = {0, 3, 4, 5};
         std::vector<int64_t> base(9, 0);
         int cur = 0;

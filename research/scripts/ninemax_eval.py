@@ -64,6 +64,8 @@ def load(run, B, dev, part="avg"):
         cfg.get("early", 0.0),
         cfg.get("seat_angles", False),
         cfg.get("history", 0),
+        cfg.get("rake", 0.0),
+        cfg.get("rake_cap", 0.0),
     )  # the runs compared must share a mode
     if had["history"] and FEAT["history"] and had["history"] != FEAT["history"]:
         raise ValueError(

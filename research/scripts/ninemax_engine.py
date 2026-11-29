@@ -20,6 +20,8 @@ Rules implemented:
 - showdown with side pots: each contribution level forms a pot shared by the best live hands that paid into it;
 - big-blind ante (RULES["ante"]): dead money posted by the big blind before the blind, at most what leaves it the
   blind; it counts toward the pot (and its size) but not toward the bet, and goes to the main pot.
+- rake (RULES["rake"], cash games): that share of the pot, at most RULES["rake_cap_bb"] big blinds (0: no cap), is
+  taken from the winners in proportion to what they win, only in hands that saw a flop ("no flop, no drop").
 
 Menu (MENUS): pre-flop open sizes in bb and re-raise multiples of the current bet by raise level; post-flop bet and
 raise sizes as pot fractions, smaller once 3+ players are in the pot; caps on raises per street. Action slots are
@@ -41,7 +43,7 @@ SB = 50
 # habit learned against the rule-based maniacs and stations in the training pool (2026-11-11).
 # ante: the big-blind ante in big blinds (1.0 = the big blind also posts one big blind of dead money, the format of
 # almost every tournament today); 0 = no ante (every run before nm15, 2026-11-13).
-RULES = {"open_limp": True, "ante": 0.0, "early_shove_bb": 0.0}
+RULES = {"open_limp": True, "ante": 0.0, "early_shove_bb": 0.0, "rake": 0.0, "rake_cap_bb": 0.0}
 # early_shove_bb > 0: first in before the flop with at least 6 players still to act behind (UTG, UTG+1 at a full table)
 # and at least this many big blinds, no all-in; raise small instead (the partner's rule, 2026-11-19: nm25 shoved there
 # 0.3% of the time, and 94-100% of those shoves were not premium hands)
@@ -392,6 +394,13 @@ class Tables:
             win += main.float() * (self.dead.float() / main.sum(1).clamp(min=1))[:, None]
             c = c.clone()
             c[:, 1] += self.dead.float()
+        if RULES["rake"] > 0:  # no flop, no drop: the house's share comes out of what the winners take
+            pot = win.sum(1)
+            rake = pot * RULES["rake"]
+            if RULES["rake_cap_bb"] > 0:
+                rake = rake.clamp(max=RULES["rake_cap_bb"] * BB)
+            rake = torch.where((self.street > 0) | self.showdown, rake, torch.zeros_like(rake))
+            win = win * (1 - rake / pot.clamp(min=1))[:, None]
         return win - c
 
 

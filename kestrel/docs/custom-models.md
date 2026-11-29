@@ -39,6 +39,10 @@ A belief head (`belief.*`, trained with `--belief-weight`) is a training-only ou
 **The inputs Kestrel builds:**
 - the standard features, plus the stack, tournament and bounty inputs of each game mode;
 - the seat angles (`--seat-angles`);
+- the texture inputs (`--texture`): the betting so far per street (full raises, calls, checks) and seven numbers
+  about the board each street shows. Kestrel keeps the board on the table (`Table::board`), set by whoever deals or
+  replays the hand: practice tables, the advice endpoint (the request's `board`) and search (each sampled deal's
+  cards);
 - the history inputs (`--history N`): the hand's last N actions and every seat as tokens. Kestrel keeps the same
   action log as the trainer (`Table::ev`, at most 64 actions a hand). An `mlp` network can read them flat; `attn`
   needs them.
@@ -49,14 +53,14 @@ A belief head (`belief.*`, trained with `--belief-weight`) is a training-only ou
 - the width (`hidden`, 512 in the released models), the number of blocks (4), the embedding size (32), the seat
   network's width and the transformer's width and depth, all set by the tensor shapes;
 - the bet menu, ante, open-limping, players, stack depths, bounty;
+- rake, for cash games (`--rake 0.05 --rake-cap 3`: 5% of every pot that sees a flop, at most 3 big blinds), which
+  both engines take from the winners;
 - the training: the recipe, the opponent pool, how long it trains, the starting checkpoint.
 
 `net.json` records the game settings, the network type (`arch`), the history length and the attention heads, and
 Kestrel plays by them.
 
-**What Kestrel cannot run yet:**
-- the texture inputs (`--texture`): they read the board cards, which Kestrel does not pass to the network yet. The
-  loader says so;
+**What Kestrel cannot run:**
 - any other kind of model, such as a sequence model over whole hands (the foundation model in
   `research/docs/2026-11-27-poker-foundation-model.md` predicts how people act but does not choose actions, so it
   is not a player), or an external bot.
@@ -230,7 +234,7 @@ for anything you share.
 |---|---|
 | `unexpected tensor ...` | the network is not the family Kestrel runs (step 1), or carries an extra head |
 | `net.json: unknown arch ...` / `arch sets reads a feature layout it does not know` | an architecture or input mix Kestrel does not run (step 1) |
-| `net.json: the texture inputs ...` | trained with `--texture`; not supported yet |
+| `features: a texture network needs the board cards` | a tool that deals its own hands without setting `Table::board` (the search-check and search-match tools) |
 | `features: N features, the network reads M` | the network was trained with inputs `net.cpp` does not build (`--history`, or a new feature), or `net.json`'s feature settings differ from the training run's |
 | `net.json: input size mismatch` | `net.json` and `net.bin` disagree; export again |
 | `net.bin is shorter/longer than net.json says` | a truncated or mixed-up `net.bin`; export again |

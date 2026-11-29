@@ -108,6 +108,11 @@ NMAdvice ninemax_decide(const Net& net, const NMSpot& sp, const SearchConfig* se
     }
     ctx.eq0 = start_equity(std::vector<double>(stacks.begin(), stacks.end()), ctx);
     Table T(stacks, Menu::named(net.info().menu), replay);
+    try {  // the board as the platform shows it (the texture inputs); a bad card is reported by the checks below
+        for (auto& c : sp.board) T.board.push_back(card_from(c));
+    } catch (const std::exception&) {
+        T.board.clear();
+    }
     const int A = T.menu().A;
     const auto pos = position_names(n);
     json log = json::array();

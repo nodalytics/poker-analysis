@@ -13,6 +13,7 @@ struct NetInfo {
     Rules rules;
     bool feat_stacks = false, feat_tourney = false;
     double feat_bounty = 0;
+    bool feat_texture = false;  // the betting so far per street and the board's texture (research --texture)
     bool feat_seat_angles = false;  // each seat's position from the button as an angle (research seat_angles)
     std::string arch = "mlp";  // "mlp", "sets" (the other seats as a set, Deep Sets) or "attn" (a transformer reads
                                // the history inputs); research NineNet

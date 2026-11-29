@@ -979,11 +979,13 @@ def duplicate(dealer, menu, hero, villain, n, dev, cv=False, chips=False, per_de
 
 
 def set_mode(stacks="100", tourney=False, depths=None, open_limp=True, ante=0.0, short=0.0, seats=None, bounty=0.0,
-             texture=False, early=0.0, seat_angles=False, history=0):  # fmt: skip
+             texture=False, early=0.0, seat_angles=False, history=0, rake=0.0, rake_cap=0.0):  # fmt: skip
     """Set FEAT from a run's options (also used by the tools that load a run, from its config.json). depths: the
     tournament tables' average-stack ranges, "LO,HI;LO,HI" (None: icm.scenarios' default, 10-60bb)."""
     RULES["open_limp"] = bool(open_limp)
     RULES["ante"] = float(ante or 0.0)
+    RULES["rake"] = float(rake or 0.0)  # cash games: the house's share of pots that see a flop
+    RULES["rake_cap_bb"] = float(rake_cap or 0.0)
     FEAT["depths"] = [tuple(float(x) for x in r.split(",")) for r in depths.split(";")] if depths else None
     FEAT["stacks"] = None if str(stacks) == "100" else tuple(float(x) for x in str(stacks).split(","))
     FEAT["tourney"] = bool(tourney)
@@ -1156,6 +1158,12 @@ def main():
     ap.add_argument("--tourney", action="store_true", help="tournament tables: ICM payouts, reward = ICM equity")
     ap.add_argument("--no-open-limp", action="store_true", help="first in from UTG to the button: fold, open or shove")
     ap.add_argument("--ante", type=float, default=0.0, help="big-blind ante in big blinds (1.0 = the usual MTT ante)")
+    ap.add_argument(
+        "--rake", type=float, default=0.0, help="cash: the house's share of every pot that sees a flop (0.05)"
+    )
+    ap.add_argument(
+        "--rake-cap", type=float, default=0.0, help="cash: the most rake taken from one pot, big blinds (0: none)"
+    )
     ap.add_argument("--short", type=float, default=0.0,
                     help="share of tables played short-handed: tournament final tables 2-8 handed, or cash tables "
                          "2 to --seats - 1 handed")  # fmt: skip
@@ -1169,7 +1177,7 @@ def main():
     ap.add_argument("--depths", help='tournament average-stack ranges in bb, "LO,HI;LO,HI" (default 10,60)')
     args = ap.parse_args()
     set_mode(args.stacks, args.tourney, args.depths, not args.no_open_limp, args.ante, args.short, args.seats,
-             args.bounty, args.texture, args.early, args.seat_angles, args.history)  # fmt: skip
+             args.bounty, args.texture, args.early, args.seat_angles, args.history, args.rake, args.rake_cap)  # fmt: skip
     if args.priority:  # the leak map's weights per table cell (ninemax_leaks.py)
         PRIORITY.update({int(k): float(v) for k, v in json.load(open(args.priority))["weights"].items()})
         print(f"prioritised sampling: {len(PRIORITY)} cells weighted, max {max(PRIORITY.values()):.2f}", flush=True)
