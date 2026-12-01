@@ -386,6 +386,14 @@ equivalence stop), in tournament equity. Every rule's spot count is in its resul
 - The opponents are nm51 copies, not people. The rules that lost may do better against the pool the pro plays (and
   several read as cash-game advice); that test needs the rule players (`pipeline_opponents.py`), not yet run.
 
+**The pro's shove test** (`scripts/jammer_test.py`, `results/rules/jammer_nm51.json`). One player who moves all in
+whenever it can, at a table of eight nm51s, rotating through the nine seats on 20,000 deals: nm51 as it is takes
+76 bb/100 from it [72, 80]. An nm51 adapted to it (facing a pre-flop all-in, call with equity of at least T against a
+random hand, fold the rest) takes 214, 233, **245** [239, 250], 224, 146 and 36 bb/100 at T = 0.40 to 0.65. Not
+adapting leaves about two thirds of what this player gives away; it is the size of prize the opponent-reads work
+aims at, for a player this extreme. Against people who shove less often, the gain shrinks and the read needs more
+hands.
+
 **Adopted in Kestrel** (`core/src/play_rules.cpp`, for tournament networks, its bots and its advice): purify at 5% and
 rule 6. Not adopted: 1-5.
 

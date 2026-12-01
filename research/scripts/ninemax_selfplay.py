@@ -768,7 +768,7 @@ def play(dealer, menu, policies, bk, rk, record=False, dev="cuda", learner=None,
             if rl:  # the pro's preflop corrections (pro_rules.py), with this deal's hole cards
                 import pro_rules
 
-                probs = pro_rules.apply(rl, pol.holes, T, g[m], i[m], probs, legal_k, pm)
+                probs = pro_rules.apply(rl, pol.holes, T, g[m], i[m], probs, legal_k, pm, st=s[m], pol=pol)
             a[m] = torch.multinomial(probs, 1).squeeze(1)
         if record:
             keep = torch.ones_like(i, dtype=torch.bool) if learner is None else torch.isin(pol_of, lids)

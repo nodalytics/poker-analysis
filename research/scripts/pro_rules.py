@@ -50,7 +50,7 @@ def _no(probs, mask, slot, to=None):
     return probs
 
 
-def apply(rules, holes, T, g, i, probs, legal, menu):
+def apply(rules, holes, T, g, i, probs, legal, menu, st=None, pol=None):
     probs = probs.clone()
     hi, lo, pair, suited = _hand(holes, g, i)
     pre = T.street[g] == 0
@@ -94,6 +94,13 @@ def apply(rules, holes, T, g, i, probs, legal, menu):
         m = pre & (i == 1) & (T.pre_raises[g] >= 1) & (stack_bb >= 15) & legal[:, 1]
         FIRED["bb_no_shove"] = FIRED.get("bb_no_shove", 0) + int(m.sum())
         probs = _no(probs, m, menu.A - 1, to=1)
+    if "call_jam" in rules:  # an adapted player against a known shover: facing an all-in before the flop, call with
+        # preflop strength (equity against a random hand) of at least pol.jam_call, else fold (jammer_test.py)
+        facing = pre & (T.allin[g] & live).any(1) & (bet > T.contrib[g, i]) & legal[:, 1]
+        FIRED["call_jam"] = FIRED.get("call_jam", 0) + int(facing.sum())
+        good = st >= pol.jam_call
+        probs = _only(probs, facing & good, 1)
+        probs = _only(probs, facing & ~good & legal[:, 0], 0)
     if "fold_3way" in rules:
         others_in = (live & (T.contrib[g] == bet[:, None])).sum(1) - (T.contrib[g, i] == bet).long()
         premium = (pair & (hi >= 9)) | ((hi == 12) & (lo == 11))  # JJ+, AK
