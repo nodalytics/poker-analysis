@@ -585,6 +585,13 @@ def _rule_probs(name, T, g, i, legal, s, dealer, bk=None):
         a = torch.where(pre & (s >= cut) & legal[:, -1], legal.shape[1] - 1, a)
         a = torch.where(~pre, 1, a)
         return F.one_hot(a, legal.shape[1]).float()
+    if name.startswith("station") and name[7:].isdigit():  # stationNN: before the flop plays its top NN% of hands
+        # (calls, or opens the smallest size when first in) and folds the rest; after the flop always checks or calls
+        cut = preflop_quantile(dealer, 1 - int(name[7:]) / 100)
+        pre = T.street[g] == 0
+        owe = T.bet[g] > T.contrib[g, i]
+        a = torch.where(pre & (s < cut) & owe, 0, 1)
+        return F.one_hot(a, legal.shape[1]).float()
     if name == "bluffer":  # an extreme bluffer: weak hands bet or raise its biggest size, medium ones check and call
         A = legal.shape[1]
         big = torch.where(
