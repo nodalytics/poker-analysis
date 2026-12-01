@@ -43,4 +43,39 @@ bool apply_shove_read(const Table& T, int me, double strength0, double rate, std
     return true;
 }
 
+double postflop_aggression(int64_t aggressive, int64_t passive) {
+    const int64_t n = aggressive + passive;
+    if (n < kAggMinActs) return -1;
+    return (double(aggressive) + kAggPrior * kAggPriorActs) / (double(n) + kAggPriorActs);
+}
+
+bool apply_station_read(const Table& T, int me, double strength, const std::vector<char>& station, std::vector<float>& p) {
+    if (T.street() == 0) return false;
+    bool on = false;
+    for (int j = 0; j < int(station.size()) && j < int(T.folded.size()); ++j)
+        on |= j != me && station[j] && T.seated[j] && !T.folded[j] && !T.allin[j];
+    if (!on) return false;
+    const int A = int(p.size());
+    if (strength >= kStationValue) {
+        const auto L = T.legal();
+        int big = -1;
+        for (int a = A - 2; a >= 2 && big < 0; --a)
+            if (L[a]) big = a;
+        if (big < 0 && L[A - 1]) big = A - 1;
+        if (big < 0) return false;  // nothing to bet or raise
+        std::fill(p.begin(), p.end(), 0.0f);
+        p[big] = 1.0f;
+        return true;
+    }
+    if (strength >= kStationBluff) return false;
+    double kept = 0;
+    for (int a = 0; a < 2; ++a) kept += p[a];
+    for (int a = 2; a < A; ++a) p[a] = 0.0f;
+    if (kept > 0)
+        for (int a = 0; a < 2; ++a) p[a] = float(p[a] / kept);
+    else
+        p[1] = 1.0f;  // every move was a bet or raise: check or call
+    return true;
+}
+
 }  // namespace kestrel

@@ -1,4 +1,5 @@
-// Kestrel's play rules (play_rules.hpp) on spots built by hand: purify, the three-way fold, and the shove read.
+// Kestrel's play rules (play_rules.hpp) on spots built by hand: purify, the three-way fold, the shove read and the
+// station read.
 //   kestrel_play_rules_check
 #include <cmath>
 #include <cstdio>
@@ -58,6 +59,29 @@ int main() {
         check(apply_shove_read(T, 1, 0.58, 0.40, p) && p[1] == 1.0f, "strength 0.58 against a 40% shover: call");
         check(apply_shove_read(T, 1, 0.50, 0.40, q) && q[0] == 1.0f, "strength 0.50 against a 40% shover: fold");
         check(!apply_shove_read(T, 1, 0.80, 0.10, r) && r[0] == 0.9f, "a 10% shover: the network's own move");
+    }
+    {  // the station read: UTG raises, the big blind calls; on the flop the big blind acts first, UTG a station
+        check(postflop_aggression(0, 20) < 0, "fewer than 30 postflop bets and calls: no read");
+        check(is_station(postflop_aggression(0, 40)) && !is_station(postflop_aggression(55, 45)),
+              "40 calls and no bets reads a station; 55 bets in 100 does not");
+        Table T(stacks, menu, rules);
+        const int utg = T.actor();
+        T.step(2);
+        while (T.street() == 0) T.step(T.actor() == 1 ? 1 : 0);
+        check(T.actor() == 1, "the big blind acts first on the flop");
+        std::vector<char> station(9, 0), none(9, 0);
+        station[utg] = 1;
+        std::vector<float> p(A, 0.0f), q, r, z;
+        p[1] = 0.7f, p[2] = 0.3f;
+        q = p, r = p, z = p;
+        const auto L = T.legal();
+        int big = -1;
+        for (int a = A - 2; a >= 2 && big < 0; --a)
+            if (L[a]) big = a;
+        check(apply_station_read(T, 1, 0.70, station, p) && big >= 2 && p[big] == 1.0f, "strength 0.70: the biggest bet");
+        check(apply_station_read(T, 1, 0.30, station, q) && q[1] == 1.0f && q[2] == 0.0f, "strength 0.30: no bluff");
+        check(!apply_station_read(T, 1, 0.55, station, r) && r[2] == 0.3f, "strength 0.55: the network's own move");
+        check(!apply_station_read(T, 1, 0.70, none, z) && z[2] == 0.3f, "no station in the hand: no change");
     }
     std::printf("%s\n", ok ? "PASS" : "FAIL");
     return ok ? 0 : 1;

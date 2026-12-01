@@ -101,6 +101,30 @@ def apply(rules, holes, T, g, i, probs, legal, menu, st=None, pol=None):
         good = st >= pol.jam_call
         probs = _only(probs, facing & good, 1)
         probs = _only(probs, facing & ~good & legal[:, 0], 0)
+    if "vs_station" in rules:  # an adapted player against a known calling station (seat pol.target_seat, still in and
+        # not all in) after the flop (station_test.py): with strength of at least pol.value_t bet or raise the biggest
+        # size short of all in (all in when it is the only raise); below pol.bluff_t never bet or raise (no bluffs)
+        t = torch.full_like(g, int(pol.target_seat))
+        on = ~pre & live.gather(1, t[:, None]).squeeze(1) & ~T.allin[g].gather(1, t[:, None]).squeeze(1)
+        on = on & (i != t)
+        FIRED["vs_station"] = FIRED.get("vs_station", 0) + int(on.sum())
+        A = legal.shape[1]
+        big = torch.where(
+            raise_slots.any(1),
+            (raise_slots.float() * torch.arange(1, menu.S + 1, device=g.device)).argmax(1) + 2,
+            torch.full_like(g, A - 1),
+        )
+        can = raise_slots.any(1) | legal[:, A - 1]
+        value = on & (st >= pol.value_t) & can
+        for kk in big[value].unique():
+            probs = _only(probs, value & (big == kk), int(kk))
+        bluff = on & (st < pol.bluff_t)
+        if bluff.any():  # the bets and raises go to the other moves in proportion; to check or call if they were all
+            p = probs[bluff]
+            p[:, 2:] = 0
+            tot = p.sum(1, keepdim=True)
+            p[:, 1] += (tot.squeeze(1) == 0).float()
+            probs[bluff] = p / p.sum(1, keepdim=True)
     if "fold_3way" in rules:
         others_in = (live & (T.contrib[g] == bet[:, None])).sum(1) - (T.contrib[g, i] == bet).long()
         premium = (pair & (hi >= 9)) | ((hi == 12) & (lo == 11))  # JJ+, AK

@@ -777,6 +777,8 @@ SessionSummary run_ninemax_session(const ConnectorSpec& spec, const SessionPlan&
                 if (stats.is_null()) continue;
                 const double r = shove_rate(stats.value("preshove_n", int64_t(0)), stats.value("preshove_chances", int64_t(0)));
                 if (r >= 0) sp.shove_rates[p.id] = r;
+                const double ag = postflop_aggression(stats.value("aggressive", int64_t(0)), stats.value("passive", int64_t(0)));
+                if (ag >= 0) sp.aggression[p.id] = ag;
             }
         NMAdvice adv = ninemax_decide(net, sp, plan.search_samples > 0 ? &sc : nullptr);
         NMOption pick{"check", 0, 0, 1.0, 1, "check"};

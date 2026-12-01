@@ -402,6 +402,31 @@ single bot 17.5%); the pro's own shove test reads 64% over 33 hands. **Adopted i
 (`apply_shove_read`): rate shrunk towards 7.5% as if seen 30 hands, at least 15 hands, from 25% call with T 0.55 (0.50
 from 75%), else the network.
 
+**Calling stations** (`scripts/station_test.py`, `results/rules/station_nm51.json` and `station_sweep_nm51.json`,
+2026-12-01). One player who never bets or raises after the flop and calls every bet (`station`: every hand before the
+flop; `stationNN`: its top NN%, folding the rest), at a table of eight nm51s, nine seats, 20,000 deals. The adapted
+nm51 (pro_rules `vs_station`), after the flop with the station in the hand: bet or raise the biggest size short of
+all in with strength of at least V, never bet or raise below B. Gain over nm51 as it is (bb/100, paired on the same
+deals):
+
+| Arm (B/V) | station (−185 as is) | station50 (−71) | station30 (−34) | misread: a normal nm51 |
+|---|---|---|---|---|
+| no bluffs only (0.50/–) | +2.1 | +3.7 | +2.9 | |
+| value only (0/0.60) | +24.3 | +10.8 | +4.7 | |
+| 0.50/0.45 | +27.7 | | +6.2 | −0.5 [−1.2, +0.2] |
+| 0.50/0.50 | +28.3 | | +6.4 | −0.6 [−1.3, +0.1] |
+| 0.50/0.55 | +27.9 | | +7.2 | −0.4 [−1.1, +0.3] |
+| **0.50/0.60** | +28.2 [+25.9, +30.6] | +14.3 | +7.8 [+6.6, +9.1] | −0.4 [−1.1, +0.3] |
+| 0.50/0.70 | +24.6 | +12.5 | +7.4 | −0.4 [−1.1, +0.3] |
+
+(The 0.50/0.60 and 0.50/0.70 rows were run twice on different seeds; the table shows the first run where there is
+one, and the sweep gives +27.0 and +7.4 at 0.60.) Value bets carry the gain; dropping bluffs alone adds 2-4. Unlike
+the shove read, a wrong read costs almost nothing, so the trigger can be loose. The read is postflop aggression, bets
+and raises over bets, raises and calls: 0.55-0.71 for every normal player in the practice book (Slumbot and the test
+platform's bots, 40,000 to 750,000 hands each), 0.00 for its `station1`. **Adopted in Kestrel** as the station read
+(`apply_station_read`): aggression shrunk towards 0.5 as if seen 20 actions, at least 30, below 0.20 a station; then
+B 0.50, V 0.60.
+
 **Adopted in Kestrel** (`core/src/play_rules.cpp`, for tournament networks, its bots and its advice): purify at 5% and
 rule 6. Not adopted: 1-5.
 

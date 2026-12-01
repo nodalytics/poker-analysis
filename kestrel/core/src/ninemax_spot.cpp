@@ -38,6 +38,9 @@ NMSpot NMSpot::from_json(const json& j) {
     if (j.contains("shove_rates") && j["shove_rates"].is_object())  // {player id: estimated pre-flop shove rate}
         for (auto& [id, r] : j["shove_rates"].items())
             if (r.is_number()) s.shove_rates[id] = std::clamp(r.get<double>(), 0.0, 1.0);
+    if (j.contains("aggression") && j["aggression"].is_object())  // {player id: estimated postflop aggression}
+        for (auto& [id, r] : j["aggression"].items())
+            if (r.is_number()) s.aggression[id] = std::clamp(r.get<double>(), 0.0, 1.0);
     return s;
 }
 
@@ -52,6 +55,7 @@ json NMAdvice::to_json() const {
     if (!view.is_null()) j["view"] = view;
     if (searched) j["searched"] = true, j["samples"] = samples, j["ess"] = ess, j["ess_fallback"] = ess_fallback;
     if (shove_read) j["shove_read"] = true;
+    if (station_read) j["station_read"] = true;
     return j;
 }
 
@@ -232,6 +236,12 @@ NMAdvice ninemax_decide(const Net& net, const NMSpot& sp, const SearchConfig* se
         if (T.aggressor >= 0 && who[T.aggressor] >= 0)
             if (auto it = sp.shove_rates.find(sp.players[who[T.aggressor]].id); it != sp.shove_rates.end())
                 adv.shove_read = apply_shove_read(T, me, strength(net.info(), 0, bk[0]), it->second, p);
+        std::vector<char> station(9, 0);
+        for (int s = 0; s < 9; ++s)
+            if (who[s] >= 0 && s != me)
+                if (auto it = sp.aggression.find(sp.players[who[s]].id); it != sp.aggression.end())
+                    station[s] = is_station(it->second);
+        adv.station_read = apply_station_read(T, me, strength(net.info(), st, bk[st]), station, p);
     }
     json seats = json::array();
     for (int s = 0; s < 9; ++s) {

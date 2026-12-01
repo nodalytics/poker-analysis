@@ -36,4 +36,23 @@ double shove_call_threshold(double rate);
 // strength) at least the threshold, else fold. Returns whether it changed p.
 bool apply_shove_read(const Table& T, int me, double strength0, double rate, std::vector<float>& p);
 
+// Reading a calling station (2026-12-01, research/scripts/station_test.py): a player who after the flop never bets or
+// raises and calls every bet, against eight nm51s. After the flop with such a player still in the hand (not all in),
+// betting or raising the biggest size short of all in with strength of at least 0.60 and never betting or raising
+// below 0.50 takes 27, 14 and 7 bb/100 more than nm51 as it is from a station playing every hand, its top 50% and its
+// top 30% before the flop. Value bets carry most of it (no bluffs alone: +2 to +4). Misread, against a normal player,
+// it costs -0.4 [-1.1, +0.3]. The read is postflop aggression, bets and raises over bets, raises and calls: 0.55 to
+// 0.71 for every normal player in the practice book (40,000 to 750,000 hands each), 0.00 for a station.
+constexpr double kAggPrior = 0.5, kAggPriorActs = 20;  // shrunk towards 0.5 as if seen 20 postflop bets or calls
+constexpr int kAggMinActs = 30;
+constexpr double kStationAggression = 0.20, kStationBluff = 0.50, kStationValue = 0.60;
+
+// a player's estimated postflop aggression from their bets and raises and their calls, or -1 with too few
+double postflop_aggression(int64_t aggressive, int64_t passive);
+inline bool is_station(double aggression) { return aggression >= 0 && aggression < kStationAggression; }
+// after the flop, with a seat flagged in `station` (per seat) still in the hand and not all in: with strength (this
+// seat's, on this street) of at least kStationValue bet or raise the biggest size short of all in (all in when that is
+// the only one); below kStationBluff never bet or raise. Returns whether it applied.
+bool apply_station_read(const Table& T, int me, double strength, const std::vector<char>& station, std::vector<float>& p);
+
 }  // namespace kestrel

@@ -275,6 +275,15 @@ Next, if the idea is kept alive: rake in the 6-max cash game (a share of pots th
 retrained with it, and the same test again; or the population of winners (players above 0 bb/100 on their first half)
 as the reference instead of a network.
 
+**With rake (nmc1, read 2026-12-01): not kept.** nmc1 is nm28 trained on for 6 hours with a 5% rake capped at 3bb on
+pots that see a flop, at 50-250bb stacks. Same hands, same players, same rule (`results/leaks/report_nmc1.json`).
+Rank correlation of $D$ (from nmc1) with the later win rate: **−0.007 [−0.035, +0.020]**; from the population still
+−0.060 [−0.087, −0.034]; difference +0.053 [+0.030, +0.077], the wrong way again. By quarter of $D$: −15.7, −14.0,
+−16.4 bb/100. The rake moved nmc1 the right way but not far: the big blind facing a raise folds 53% (nm28 47%, the
+population 79%, the winning regulars 69-84%), the small blind first in folds 41% (nm28 35%, population 55%). Six
+hours of fine-tuning shifted the blinds a sixth of the way; whether a longer run closes the gap is untested. The
+winners-as-reference variant is the cheaper next test.
+
 
 ## Next
 

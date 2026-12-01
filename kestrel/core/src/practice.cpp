@@ -260,6 +260,11 @@ void PracticeTournament::play_hand(const std::function<void(const json&)>& emit,
                 const auto& sh = players_[who[T.aggressor]];
                 apply_shove_read(T, i, strength(net.info(), 0, bk[i][0]), shove_rate(sh.pre_shoves, sh.pre_hands), p);
             }
+            std::vector<char> station(9, 0);  // calling stations at this table (postflop aggression)
+            for (int s = 0; s < 9; ++s)
+                if (who[s] >= 0 && s != i)
+                    station[s] = is_station(postflop_aggression(players_[who[s]].post_aggressive, players_[who[s]].post_calls));
+            apply_station_read(T, i, strength(net.info(), st, bk[i][st]), station, p);
         }
         const int64_t to_call = T.bet - T.contrib[i];
         const int A = T.menu().A;
@@ -305,6 +310,8 @@ void PracticeTournament::play_hand(const std::function<void(const json&)>& emit,
                             {"options", all}, {"value_bb", v}, {"pot_bb", pot}});
         }
         if (st == 0) pre_acted[i] = 1, pre_shoved[i] |= act == A - 1;
+        else if (act >= 2) ++players_[who[i]].post_aggressive;
+        else if (act == 1 && to_call > 0) ++players_[who[i]].post_calls;
         T.step(act);
         std::string said;
         for (auto& o : opts)
