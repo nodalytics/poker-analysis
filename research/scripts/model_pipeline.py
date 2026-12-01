@@ -42,6 +42,13 @@ RES = os.path.join(ROOT, "results", "models")
 KESTREL = os.path.join(os.path.expanduser("~"), "kestrel")  # the lab's core-only build of Kestrel (--kestrel)
 
 
+def anonymous(info):
+    """A tar entry without its owner: the archives are published, and the owner's name is the machine's user."""
+    info.uid = info.gid = 0
+    info.uname = info.gname = ""
+    return info
+
+
 def sha256(path):
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -216,7 +223,7 @@ def package(a):
     json.dump(manifest, open(os.path.join(mdir, "model.json"), "w"), indent=1)
     tgz = os.path.join(dist, f"{stem}.tar.gz")
     with tarfile.open(tgz, "w:gz") as t:
-        t.add(mdir, arcname=a.name)
+        t.add(mdir, arcname=a.name, filter=anonymous)
     open(tgz + ".sha256", "w").write(f"{sha256(tgz)}  {os.path.basename(tgz)}\n")
     shutil.rmtree(work)
     print(f"{tgz} ({os.path.getsize(tgz) / 1e6:.1f} MB)")

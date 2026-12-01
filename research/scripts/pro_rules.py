@@ -1,0 +1,103 @@
+"""The poker pro's six preflop corrections (2026-11-30, from reviewing Kestrel's practice tables), as rules one player
+can follow in play(): each rewrites that player's action probabilities in its spot, so a duplicate match (seqtest.py
+match --rules ...) prices it against the network alone.
+
+  bb_defend   heads up in the big blind against one raise to at most 2.5bb (everyone else folded): never fold
+  mp_open     first in from UTG to the hijack with 88+ or AQ+: never fold (open)
+  btn_steal   folded to the button: always raise, to the size nearest 2bb
+  set_mine    20bb or more, a pair 55-TT, facing a raise to at most 3bb: call
+  bb_no_shove the big blind with 15bb or more facing a raise: call instead of moving all in
+  fold_3way   two or more players already in a raised pot before the flop: fold unless premium (JJ+, AK)
+
+Cards are rank * 4 + suit (rank 0 is a deuce, 12 an ace); a policy's `holes` [G, P, 2] are the table's hole cards.
+"""
+
+import torch
+
+from ninemax_engine import BB
+
+FIRED = {}  # rule -> decisions it changed or confirmed (its spot came up), for the match report
+ALL = ("bb_defend", "bb_defend_min", "bb_defend_wide", "mp_open", "btn_steal", "set_mine", "bb_no_shove", "fold_3way")
+
+
+def _hand(holes, g, i):
+    c = holes[g, i]  # [n, 2]
+    r = c // 4
+    hi, lo = r.max(1).values, r.min(1).values
+    return hi, lo, hi == lo, (c[:, 0] % 4) == (c[:, 1] % 4)
+
+
+def _only(probs, mask, slot):
+    """Rows in mask play slot (when it has probability support or is legal) instead of their mix."""
+    if mask.any():
+        one = torch.zeros_like(probs[mask])
+        one[:, slot] = 1
+        probs[mask] = one
+    return probs
+
+
+def _no(probs, mask, slot, to=None):
+    """Rows in mask never play slot; its probability goes to slot `to` (or is spread over the others)."""
+    if not mask.any():
+        return probs
+    p = probs[mask]
+    moved = p[:, slot].clone()
+    p[:, slot] = 0
+    if to is not None:
+        p[:, to] += moved
+    s = p.sum(1, keepdim=True)
+    probs[mask] = torch.where(s > 0, p / s.clamp(min=1e-12), probs[mask])
+    return probs
+
+
+def apply(rules, holes, T, g, i, probs, legal, menu):
+    probs = probs.clone()
+    hi, lo, pair, suited = _hand(holes, g, i)
+    pre = T.street[g] == 0
+    bet = T.bet[g]
+    first_in = pre & (T.pre_raises[g] == 0) & (bet == BB) & (i >= 2)
+    live = ~T.folded[g]
+    stack_bb = (T.avail[g, i] + T.contrib[g, i]).float() / BB
+    raise_slots = legal[:, 2 : 2 + menu.S]
+    seated = T.seated[g]
+    button = (seated * torch.arange(T.P, device=g.device)[None, :]).max(1).values
+    if "bb_defend" in rules:
+        m = pre & (i == 1) & (T.pre_raises[g] == 1) & (live.sum(1) == 2) & (bet <= int(2.5 * BB))
+        FIRED["bb_defend"] = FIRED.get("bb_defend", 0) + int(m.sum())
+        probs = _no(probs, m & legal[:, 0], 0, to=1)
+    for name, cap, playable in (("bb_defend_min", 2.0, None), ("bb_defend_wide", 2.5, True)):
+        if name in rules:  # narrower forms: any two against a min-raise; or a playable hand up to 2.5bb
+            m = pre & (i == 1) & (T.pre_raises[g] == 1) & (live.sum(1) == 2) & (bet <= int(cap * BB))
+            if playable:
+                m = m & ((hi >= 10) | suited | pair | (hi - lo <= 2))  # any queen or better, suited, paired, connected
+            FIRED[name] = FIRED.get(name, 0) + int(m.sum())
+            probs = _no(probs, m & legal[:, 0], 0, to=1)
+    if "mp_open" in rules:
+        strong = (pair & (hi >= 6)) | ((hi == 12) & (lo >= 10))  # 88+, AQ+
+        m = first_in & (i < button - 1) & strong & raise_slots.any(1)  # UTG..HJ: before the cutoff
+        FIRED["mp_open"] = FIRED.get("mp_open", 0) + int(m.sum())
+        probs = _no(probs, m, 0)
+    if "btn_steal" in rules:
+        m = first_in & (i == button) & raise_slots.any(1)
+        FIRED["btn_steal"] = FIRED.get("btn_steal", 0) + int(m.sum())
+        if m.any():
+            _, t = T.legal(g, i, menu)
+            d = (t - 2 * BB).abs().masked_fill(~raise_slots, float("inf"))
+            k = d.argmin(1)
+            for kk in k[m].unique():
+                probs = _only(probs, m & (k == kk), 2 + int(kk))
+    if "set_mine" in rules:
+        m = pre & (T.pre_raises[g] >= 1) & (bet <= 3 * BB) & pair & (hi >= 3) & (hi <= 8) & (stack_bb >= 20)
+        FIRED["set_mine"] = FIRED.get("set_mine", 0) + int(m.sum())
+        probs = _only(probs, m & legal[:, 1], 1)
+    if "bb_no_shove" in rules:
+        m = pre & (i == 1) & (T.pre_raises[g] >= 1) & (stack_bb >= 15) & legal[:, 1]
+        FIRED["bb_no_shove"] = FIRED.get("bb_no_shove", 0) + int(m.sum())
+        probs = _no(probs, m, menu.A - 1, to=1)
+    if "fold_3way" in rules:
+        others_in = (live & (T.contrib[g] == bet[:, None])).sum(1) - (T.contrib[g, i] == bet).long()
+        premium = (pair & (hi >= 9)) | ((hi == 12) & (lo == 11))  # JJ+, AK
+        m = pre & (T.pre_raises[g] >= 1) & (others_in >= 2) & ~premium & legal[:, 0]
+        FIRED["fold_3way"] = FIRED.get("fold_3way", 0) + int(m.sum())
+        probs = _only(probs, m, 0)
+    return probs

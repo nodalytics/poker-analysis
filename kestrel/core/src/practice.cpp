@@ -9,6 +9,7 @@
 #include "kestrel/buckets.hpp"
 #include "kestrel/headsup.hpp"
 #include "kestrel/icm.hpp"
+#include "kestrel/play_rules.hpp"
 
 extern "C" int evaluate_7cards(int a, int b, int c, int d, int e, int f, int g);
 
@@ -252,6 +253,7 @@ void PracticeTournament::play_hand(const std::function<void(const json&)>& emit,
         float v;
         net.forward(f, bk[i], st, strength(net.info(), st, bk[i][st]), lg, v);
         auto p = net.policy(lg, L);
+        if (net.info().feat_tourney) apply_play_rules(T, i, hole[i][0], hole[i][1], p);  // the bots' moves and the advice
         const int64_t to_call = T.bet - T.contrib[i];
         const int A = T.menu().A;
         auto label = [&](int a) {

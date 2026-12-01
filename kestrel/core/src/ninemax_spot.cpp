@@ -7,6 +7,7 @@
 #include "kestrel/buckets.hpp"
 #include "kestrel/headsup.hpp"
 #include "kestrel/icm.hpp"
+#include "kestrel/play_rules.hpp"
 #include "kestrel/practice.hpp"
 
 namespace kestrel {
@@ -222,6 +223,7 @@ NMAdvice ninemax_decide(const Net& net, const NMSpot& sp, const SearchConfig* se
         } catch (const std::invalid_argument&) {  // a spot search cannot deal: the network's own policy
         }
     }
+    if (net.info().feat_tourney) apply_play_rules(T, me, cards[0], cards[1], p);  // measured on tournaments (play_rules.hpp)
     json seats = json::array();
     for (int s = 0; s < 9; ++s) {
         if (who[s] < 0) continue;

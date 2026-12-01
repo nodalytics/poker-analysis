@@ -356,6 +356,39 @@ and checks DyypHoldem and the papers around Slumbot. Three items join the plan:
 - Read AV-AIVAT (Li, Chen, Huang 2026: luck correction with a test valid at any stopping time) and estimate how many
   deals it would have saved on nm45's checks, which ran 40,000 deals for no-harm alone.
 
+### The pro's corrections (2026-12-01)
+
+A poker pro reviewed Kestrel's practice tables (nm46 bots, 2026-11-30) and listed six preflop errors. Each became a
+rule one player follows (`scripts/pro_rules.py`), priced as nm51 with the rule against 8 copies of plain nm51 in a
+sequential duplicate match on fresh deals (`seqtest.py match --rules R`, up to 200,000 deals, alpha 0.05, no
+equivalence stop), in tournament equity. Every rule's spot count is in its result (`results/rules/`).
+
+| Rule (the pro's wording, shortened) | bb/100 [95%] | Second seed | Verdict |
+|---|---|---|---|
+| 1. BB heads up vs one raise to 2.5bb or less: always call | −0.50 [−0.77, −0.22] | −0.95 [−1.30, −0.60] | loses |
+| 1a. the same, any two against a 2bb min-raise only | −0.23 [−0.40, −0.06] | | loses |
+| 1b. the same, only Q+, suited, paired or connected hands | −0.36 [−0.57, −0.15] | | loses |
+| 2. first in UTG to HJ with AQ+ or 88+: open | +0.02 [−0.13, +0.17] | | no difference |
+| 3. folded to the button: always raise to 2bb | −0.45 [−0.70, −0.19] | | loses |
+| 4. 20bb+, 55-TT, facing a raise to 3bb or less: call | −0.07 [−0.23, +0.08] | | no difference |
+| 5. BB with 15bb+ facing a raise: call, never shove | −0.09 [−0.24, +0.07] | | no difference |
+| 6. a raised pot two others are in: fold unless JJ+ or AK | +0.26 [+0.07, +0.45] | +0.16 [+0.01, +0.31] | **wins** |
+| never play a move under 5% (purify; 2%: +0.66) | +0.58 [+0.35, +0.80] | +0.54 [+0.32, +0.77] | **wins** |
+| 6 with purify | +0.83 [+0.56, +1.10] | | **wins** |
+| all six | −1.59 [−2.08, −1.09] | | loses |
+| all six with purify | −0.40 [−0.62, −0.17] | | loses |
+
+- Error 2 (folding AQ first in) is the sampling, not the strategy: nm51 folds AQo first in 2 times in 267, each at a
+  1% probability that Kestrel drew. Purify removes it. 88 is a real choice under the gun at 10-20bb (fold 0.96), and
+  forcing the open is worth nothing measurable.
+- Error 1's argument is pot odds (with the ante, 1bb to call into 4.5bb needs 18%), but post-flop out of position
+  under ICM the weakest hands lose more than the price; every form of the rule lost, the narrowest included.
+- The opponents are nm51 copies, not people. The rules that lost may do better against the pool the pro plays (and
+  several read as cash-game advice); that test needs the rule players (`pipeline_opponents.py`), not yet run.
+
+**Adopted in Kestrel** (`core/src/play_rules.cpp`, for tournament networks, its bots and its advice): purify at 5% and
+rule 6. Not adopted: 1-5.
+
 ## 6. To do (updated 2026-11-27)
 
 Done this round: the blueprint sampling and tree trials (`2026-11-24-slumbot-nl.md`: flop cycle and batched updates

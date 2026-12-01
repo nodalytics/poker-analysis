@@ -10,6 +10,7 @@
 #include <nlohmann/json.hpp>
 
 #include "kestrel/codec_acpc.hpp"
+#include "kestrel/play_rules.hpp"
 #include "kestrel/headsup.hpp"
 #include "kestrel/icm.hpp"
 #include "kestrel/net.hpp"
@@ -279,6 +280,7 @@ int main(int argc, char** argv) {
             sp.board.clear();
             for (int k = 0; k < nb[st]; ++k) sp.board.push_back(card_str(deck[d + k]));
             std::string w = "hand " + std::to_string(hand) + " decision " + std::to_string(rdec++);
+            if (info.feat_tourney) apply_play_rules(T, i, hole[i][0], hole[i][1], p);  // as ninemax_decide does
             auto adv = ninemax_decide(net, sp);
             rturn.eq(adv.error.empty() && adv.translated == 0, 1, w + " " + adv.error);
             std::vector<double> got(menu.A, 0.0);

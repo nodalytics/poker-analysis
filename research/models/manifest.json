@@ -196,7 +196,7 @@
    "game": "9max-mtt",
    "gates_passed": true,
    "name": "mtt9",
-   "sha256": "3665b5b46c4e8c06acd1e41fc21be92b8edc0f00e4c8369e89862c73bb4a40d3",
+   "sha256": "467948f944829cc04181742809e879ba063abc640f84092d7cfeeda360fe8eb1",
    "version": "1"
   },
   "model-mtt9-v2": {
@@ -204,7 +204,7 @@
    "game": "9max-mtt",
    "gates_passed": true,
    "name": "mtt9",
-   "sha256": "9c74b91e0783cb15f7467b8e922af43a57846f532973d892d5809b0b4029de42",
+   "sha256": "93b5a80ebef16f522ba83acf43c0bcc85c6e72a22d031ecd63d3b6534b61d0b1",
    "version": "2"
   },
   "model-mtt9-v3": {
@@ -212,7 +212,7 @@
    "game": "9max-mtt",
    "gates_passed": true,
    "name": "mtt9",
-   "sha256": "2205bc4062ebb3d24adbf2e397fc7fff92b1212b24f6950c260d7954f1755d9c",
+   "sha256": "c8483764019460844050dc407c3857bd9ad9a438bb1f3cc3eed34fa3d2e365d9",
    "version": "3"
   },
   "model-nm46-v1": {
@@ -220,7 +220,7 @@
    "game": "9max-mtt",
    "gates_passed": true,
    "name": "nm46",
-   "sha256": "620a78b992488fd44e633a2a95d067c45fe9dcd8705f32e95980b06c7a71800d",
+   "sha256": "1a4d65e84e6e3b45fa07830a4af7be82d370dcb84278a58abe569ca4ddfd3282",
    "version": "1"
   }
  }
