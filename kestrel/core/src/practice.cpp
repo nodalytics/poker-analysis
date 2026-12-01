@@ -242,6 +242,7 @@ void PracticeTournament::play_hand(const std::function<void(const json&)>& emit,
     // the hand as the server saw it, for the record and never for the screen (the server strips "private" before
     // publishing): every decision with the network's probabilities (its advice, at the user's seat) and value
     json plog = json::array();
+    std::array<char, 9> pre_acted{}, pre_shoved{};
     while (!T.done()) {
         const int i = T.actor(), st = T.street();
         T.set_menu(players_[who[i]].menu);  // this seat's moves and sizes
@@ -253,7 +254,13 @@ void PracticeTournament::play_hand(const std::function<void(const json&)>& emit,
         float v;
         net.forward(f, bk[i], st, strength(net.info(), st, bk[i][st]), lg, v);
         auto p = net.policy(lg, L);
-        if (net.info().feat_tourney) apply_play_rules(T, i, hole[i][0], hole[i][1], p);  // the bots' moves and the advice
+        if (net.info().feat_tourney) {  // the bots' moves and the advice (play_rules.hpp)
+            apply_play_rules(T, i, hole[i][0], hole[i][1], p);
+            if (T.aggressor >= 0 && T.aggressor != i && who[T.aggressor] >= 0) {  // an over-shover's all-in, from this table
+                const auto& sh = players_[who[T.aggressor]];
+                apply_shove_read(T, i, strength(net.info(), 0, bk[i][0]), shove_rate(sh.pre_shoves, sh.pre_hands), p);
+            }
+        }
         const int64_t to_call = T.bet - T.contrib[i];
         const int A = T.menu().A;
         auto label = [&](int a) {
@@ -297,6 +304,7 @@ void PracticeTournament::play_hand(const std::function<void(const json&)>& emit,
                             {"model", players_[who[i]].model}, {"human", players_[who[i]].human}, {"action", label(act)},
                             {"options", all}, {"value_bb", v}, {"pot_bb", pot}});
         }
+        if (st == 0) pre_acted[i] = 1, pre_shoved[i] |= act == A - 1;
         T.step(act);
         std::string said;
         for (auto& o : opts)
@@ -305,6 +313,8 @@ void PracticeTournament::play_hand(const std::function<void(const json&)>& emit,
         ev["log"] = log;
         emit(ev);
     }
+    for (int s = 0; s < 9; ++s)  // the shove read's counts, kept for the whole table
+        if (who[s] >= 0 && pre_acted[s]) ++players_[who[s]].pre_hands, players_[who[s]].pre_shoves += pre_shoved[s];
     auto u = T.payoffs(rank);
     // chips: payoffs can be fractional on split pots; round, and give the remainder to the largest winner
     std::vector<int64_t> after(9, 0);

@@ -29,6 +29,7 @@ def main():
     ap.add_argument("--deals", type=int, default=20000)
     ap.add_argument("--thresholds", default="0.40,0.45,0.50,0.55,0.60,0.65")
     ap.add_argument("--seed", type=int, default=4101)
+    ap.add_argument("--opponents", default="jammer", help="rule players: jammer, or jamNN (shoves its top NN%%)")
     ap.add_argument("--out")
     a = ap.parse_args()
     dev = "cuda"
@@ -46,18 +47,23 @@ def main():
     ctx = context(a.deals, dealer.P, dev)
     res = {}
     with torch.no_grad():
-        for name, pol in arms.items():
-            pol.holes = holes
-            jam = torch.zeros(a.deals, device=dev)
-            for seat in range(dealer.P):
-                pols = [pol] * dealer.P
-                pols[seat] = "jammer"
-                u, _ = play(dealer, menu, pols, bk, rk, dev=dev, ctx=ctx, board=board)
-                jam += u[:, seat] / BB
-            x = (jam / dealer.P * 100).cpu().numpy()  # the jammer's bb/100, averaged over its nine seats
-            m, se = float(x.mean()), float(x.std(ddof=1) / np.sqrt(len(x)))
-            res[name] = {"jammer_bb100": m, "ci95": [m - 1.96 * se, m + 1.96 * se]}
-            print(f"{name:16s} jammer {m:+8.1f} bb/100 [{m - 1.96 * se:+.1f}, {m + 1.96 * se:+.1f}]", flush=True)
+        for opp in a.opponents.split(","):
+            res[opp] = {}
+            for name, pol in arms.items():
+                pol.holes = holes
+                jam = torch.zeros(a.deals, device=dev)
+                for seat in range(dealer.P):
+                    pols = [pol] * dealer.P
+                    pols[seat] = opp
+                    u, _ = play(dealer, menu, pols, bk, rk, dev=dev, ctx=ctx, board=board)
+                    jam += u[:, seat] / BB
+                x = (jam / dealer.P * 100).cpu().numpy()  # the jammer's bb/100, averaged over its nine seats
+                m, se = float(x.mean()), float(x.std(ddof=1) / np.sqrt(len(x)))
+                res[opp][name] = {"jammer_bb100": m, "ci95": [m - 1.96 * se, m + 1.96 * se]}
+                print(
+                    f"{opp:7s} {name:16s} jammer {m:+8.1f} bb/100 [{m - 1.96 * se:+.1f}, {m + 1.96 * se:+.1f}]",
+                    flush=True,
+                )
     out = {"run": a.run, "deals": a.deals, "seed": a.seed, "arms": res}
     if a.out:
         json.dump(out, open(a.out, "w"), indent=1)

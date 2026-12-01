@@ -26,6 +26,7 @@ OpponentStats from_json(const json& j) {
     s.hands = g("hands"), s.vpip = g("vpip_n"), s.pfr = g("pfr_n"), s.threebet = g("threebet_n");
     s.threebet_chance = g("threebet_chances"), s.cbet_folds = g("cbet_folds"), s.cbet_faced = g("cbet_faced");
     s.aggressive = g("aggressive"), s.passive = g("passive"), s.saw_flop = g("saw_flop"), s.showdown = g("showdown");
+    s.preshove = g("preshove_n"), s.preshove_chance = g("preshove_chances");  // books before 2026-12-01: 0
     if (j.contains("shown") && j["shown"].is_array())
         for (auto& x : j["shown"]) s.shown.push_back(x);
     for (int d = 0; d < 6; ++d) {  // the forgetting counts (books written before 2026-11-17 have none: start empty)
@@ -45,6 +46,8 @@ json OpponentStats::to_json() const {
             {"fold_to_cbet", pct(cbet_folds, cbet_faced)},
             {"aggression", passive ? std::round(10.0 * double(aggressive) / double(passive)) / 10.0 : -1.0},
             {"went_to_showdown", pct(showdown, saw_flop)},
+            {"shove", pct(preshove, preshove_chance)},
+            {"preshove_n", preshove}, {"preshove_chances", preshove_chance},
             // the counts, so the book can be read back and the rates recomputed
             {"vpip_n", vpip}, {"pfr_n", pfr}, {"threebet_n", threebet}, {"threebet_chances", threebet_chance},
             {"cbet_folds", cbet_folds}, {"cbet_faced", cbet_faced}, {"aggressive", aggressive}, {"passive", passive},
@@ -72,9 +75,11 @@ void OpponentBook::record(const std::string& platform, const std::vector<std::st
     // before the flop: who put money in, who raised, who re-raised a single raise (and who had the chance)
     int raises = 0;
     std::string aggressor;
-    std::set<std::string> vpip, pfr, three, three_chance, folded_pre;
+    std::set<std::string> vpip, pfr, three, three_chance, folded_pre, acted_pre, shoved_pre;
     for (auto& a : acts) {
         if (a.street != 0) continue;
+        acted_pre.insert(a.player);
+        if (a.kind == "allin") shoved_pre.insert(a.player);
         if (raises == 1 && a.kind != "check") three_chance.insert(a.player);
         if (a.kind == "call" || a.kind == "bet" || a.kind == "raise" || a.kind == "allin") vpip.insert(a.player);
         if (a.kind == "raise" || a.kind == "bet" || a.kind == "allin") {
@@ -109,6 +114,7 @@ void OpponentBook::record(const std::string& platform, const std::vector<std::st
         s.vpip += vpip.count(name), s.pfr += pfr.count(name);
         s.threebet += three.count(name), s.threebet_chance += three_chance.count(name);
         s.cbet_faced += faced.count(name), s.cbet_folds += folded_cbet.count(name);
+        s.preshove_chance += acted_pre.count(name), s.preshove += shoved_pre.count(name);
         if (flop_seen && !folded_pre.count(name)) ++s.saw_flop;
         for (auto& a : acts)
             if (a.player == name && a.street >= 1) {

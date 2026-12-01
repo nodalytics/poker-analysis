@@ -70,6 +70,7 @@ class PracticeTournament {
         int place = 0;      // 0 while playing
         double bounty = 0;  // on this player's head, as a share of the prize money
         double won = 0;     // bounty cash collected
+        int64_t pre_hands = 0, pre_shoves = 0;  // hands it acted in before the flop / moved all in (the shove read)
     };
     const Net& net_;  // the first seat's network: its menu and rules run the table (practice_mismatch keeps them equal)
     PracticeConfig cfg_;

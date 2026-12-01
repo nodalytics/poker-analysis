@@ -35,6 +35,9 @@ NMSpot NMSpot::from_json(const json& j) {
         for (auto& [id, t] : j["exploit"].items())
             s.tilts[id] = {std::clamp(t.value("fold", 1.0), 0.1, 10.0), std::clamp(t.value("call", 1.0), 0.1, 10.0),
                            std::clamp(t.value("raise", 1.0), 0.1, 10.0)};
+    if (j.contains("shove_rates") && j["shove_rates"].is_object())  // {player id: estimated pre-flop shove rate}
+        for (auto& [id, r] : j["shove_rates"].items())
+            if (r.is_number()) s.shove_rates[id] = std::clamp(r.get<double>(), 0.0, 1.0);
     return s;
 }
 
@@ -48,6 +51,7 @@ json NMAdvice::to_json() const {
     if (!error.empty()) j["error"] = error;
     if (!view.is_null()) j["view"] = view;
     if (searched) j["searched"] = true, j["samples"] = samples, j["ess"] = ess, j["ess_fallback"] = ess_fallback;
+    if (shove_read) j["shove_read"] = true;
     return j;
 }
 
@@ -223,7 +227,12 @@ NMAdvice ninemax_decide(const Net& net, const NMSpot& sp, const SearchConfig* se
         } catch (const std::invalid_argument&) {  // a spot search cannot deal: the network's own policy
         }
     }
-    if (net.info().feat_tourney) apply_play_rules(T, me, cards[0], cards[1], p);  // measured on tournaments (play_rules.hpp)
+    if (net.info().feat_tourney) {  // measured on tournaments (play_rules.hpp)
+        apply_play_rules(T, me, cards[0], cards[1], p);
+        if (T.aggressor >= 0 && who[T.aggressor] >= 0)
+            if (auto it = sp.shove_rates.find(sp.players[who[T.aggressor]].id); it != sp.shove_rates.end())
+                adv.shove_read = apply_shove_read(T, me, strength(net.info(), 0, bk[0]), it->second, p);
+    }
     json seats = json::array();
     for (int s = 0; s < 9; ++s) {
         if (who[s] < 0) continue;

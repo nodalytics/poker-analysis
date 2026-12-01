@@ -394,6 +394,14 @@ adapting leaves about two thirds of what this player gives away; it is the size 
 aims at, for a player this extreme. Against people who shove less often, the gain shrinks and the read needs more
 hands.
 
+Selective shovers (`jamNN`: all in with the top NN% by pre-flop strength), the shover's bb/100 against nm51 as it is
+and adapted at the best T: every hand −79 / −247 (T 0.50), top 50% −20 / −74 (0.55), top 30% −9 / −28 (0.55), top
+15% −3.5 / −5.5 (0.60, and T 0.40 gives the shover +27: a wrong threshold costs more than the read is worth).
+Normal players shove in 7.5% of the hands they act in (bots at the practice tables, 233,148 hands; the highest
+single bot 17.5%); the pro's own shove test reads 64% over 33 hands. **Adopted in Kestrel** as the shove read
+(`apply_shove_read`): rate shrunk towards 7.5% as if seen 30 hands, at least 15 hands, from 25% call with T 0.55 (0.50
+from 75%), else the network.
+
 **Adopted in Kestrel** (`core/src/play_rules.cpp`, for tournament networks, its bots and its advice): purify at 5% and
 rule 6. Not adopted: 1-5.
 

@@ -13,6 +13,7 @@
 #include "kestrel/codec_acpc.hpp"
 #include "kestrel/luck.hpp"
 #include "kestrel/ninemax_spot.hpp"
+#include "kestrel/play_rules.hpp"
 #include "kestrel/store.hpp"
 
 namespace kestrel {
@@ -768,6 +769,15 @@ SessionSummary run_ninemax_session(const ConnectorSpec& spec, const SessionPlan&
                 if (!stats.is_null()) sp.tilts[p.id] = opponent_tilt(stats);
             }
         }
+        if (plan.opponents)  // each opponent's pre-flop shove rate: an over-shover's all-in is called by the measured
+            for (auto& p : sp.players) {  // threshold (play_rules.hpp)
+                const std::string u = name_of.count(p.id) ? name_of[p.id] : p.id;
+                if (u == seen_me) continue;
+                json stats = plan.opponents->player(spec.name, u);
+                if (stats.is_null()) continue;
+                const double r = shove_rate(stats.value("preshove_n", int64_t(0)), stats.value("preshove_chances", int64_t(0)));
+                if (r >= 0) sp.shove_rates[p.id] = r;
+            }
         NMAdvice adv = ninemax_decide(net, sp, plan.search_samples > 0 ? &sc : nullptr);
         NMOption pick{"check", 0, 0, 1.0, 1, "check"};
         if (!adv.error.empty() || adv.options.empty()) {

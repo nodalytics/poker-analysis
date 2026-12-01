@@ -24,4 +24,23 @@ void apply_play_rules(const Table& T, int me, int hole0, int hole1, std::vector<
     p[0] = 1.0f;
 }
 
+double shove_rate(int64_t shoves, int64_t hands) {
+    if (hands < kShoveMinHands) return -1;
+    return (double(shoves) + kShovePrior * kShovePriorHands) / (double(hands) + kShovePriorHands);
+}
+
+double shove_call_threshold(double rate) {
+    if (rate < 0.25) return 0;
+    return rate >= 0.75 ? 0.50 : 0.55;
+}
+
+bool apply_shove_read(const Table& T, int me, double strength0, double rate, std::vector<float>& p) {
+    const double c = shove_call_threshold(rate);
+    const int a = T.aggressor;
+    if (c <= 0 || T.street() != 0 || a < 0 || a == me || !T.allin[a] || T.bet <= T.contrib[me]) return false;
+    std::fill(p.begin(), p.end(), 0.0f);
+    p[strength0 >= c ? 1 : 0] = 1.0f;  // call (all the chips it takes) or fold
+    return true;
+}
+
 }  // namespace kestrel

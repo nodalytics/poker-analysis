@@ -1,0 +1,64 @@
+// Kestrel's play rules (play_rules.hpp) on spots built by hand: purify, the three-way fold, and the shove read.
+//   kestrel_play_rules_check
+#include <cmath>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+#include "kestrel/play_rules.hpp"
+
+using namespace kestrel;
+
+static bool ok = true;
+static void check(bool c, const std::string& what) {
+    std::printf("  %s %s\n", c ? "ok  " : "FAIL", what.c_str());
+    ok &= c;
+}
+
+int main() {
+    const Menu menu = Menu::named("mtt");
+    Rules rules;
+    rules.ante_bb = 1.0, rules.open_limp = false;
+    const std::vector<int64_t> stacks(9, 20 * BB);
+    const int A = menu.A;
+    auto card = [](int rank, int suit) { return rank * 4 + suit; };
+
+    {  // purify: a 2% move is dropped and the rest renormalised
+        Table T(stacks, menu, rules);
+        std::vector<float> p(A, 0.0f);
+        p[0] = 0.02f, p[2] = 0.98f;
+        apply_play_rules(T, T.actor(), card(12, 0), card(10, 1), p);
+        check(p[0] == 0.0f && std::fabs(p[2] - 1.0f) < 1e-6, "purify drops a 2% fold of AQo");
+    }
+    {  // the three-way fold: UTG raises, UTG+1 calls, MP holds KTo (not premium) and must fold; JJ is kept
+        Table T(stacks, menu, rules);
+        T.step(2), T.step(1);
+        std::vector<float> p(A, 0.0f), q;
+        p[1] = 0.6f, p[2] = 0.4f;
+        q = p;
+        apply_play_rules(T, T.actor(), card(11, 0), card(8, 1), p);
+        check(p[0] == 1.0f, "three-way pot: KTo folds");
+        apply_play_rules(T, T.actor(), card(9, 0), card(9, 1), q);
+        check(q[0] == 0.0f && std::fabs(q[1] - 0.6f) < 1e-6, "three-way pot: JJ keeps its move");
+    }
+    {  // the shove read: UTG moves all in, everyone folds to the big blind
+        check(shove_rate(5, 10) < 0, "fewer than 15 hands: no read");
+        const double pro = shove_rate(21, 33), bot = shove_rate(30, 171);
+        std::printf("       21 shoves in 33 hands reads %.3f; 30 in 171 reads %.3f\n", pro, bot);
+        check(shove_call_threshold(pro) == 0.55 && shove_call_threshold(bot) == 0.0, "the pro's test is read, a busy bot is not");
+        // the prior holds the read back: 90 in 100 reads 0.71 (call from 0.55, which takes 232 bb/100 of the 247)
+        check(shove_call_threshold(shove_rate(90, 100)) == 0.55, "90 shoves in 100 hands: call from 0.55");
+        check(shove_call_threshold(shove_rate(190, 200)) == 0.50, "190 in 200: call from 0.50");
+        Table T(stacks, menu, rules);
+        T.step(A - 1);
+        while (T.actor() != 1) T.step(0);
+        std::vector<float> p(A, 0.0f), q, r;
+        p[0] = 0.9f, p[1] = 0.1f;
+        q = p, r = p;
+        check(apply_shove_read(T, 1, 0.58, 0.40, p) && p[1] == 1.0f, "strength 0.58 against a 40% shover: call");
+        check(apply_shove_read(T, 1, 0.50, 0.40, q) && q[0] == 1.0f, "strength 0.50 against a 40% shover: fold");
+        check(!apply_shove_read(T, 1, 0.80, 0.10, r) && r[0] == 0.9f, "a 10% shover: the network's own move");
+    }
+    std::printf("%s\n", ok ? "PASS" : "FAIL");
+    return ok ? 0 : 1;
+}
