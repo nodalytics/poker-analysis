@@ -76,6 +76,7 @@ To train your own, export it and install it (in a package or as a folder), see [
 | `nm37` | 6-max cash, 50-250bb | **experimental**: a 30-minute exploiter still wins +5.6 bb/100 against it |
 
 Every 9-max model keeps Kestrel's early-shove rule: it never shoves a real stack first in from the first two seats (Rules::early_shove_bb, 15bb).
+Tournament models also follow two measured rules (2026-12-01, `core/src/play_rules.cpp`): they never play a move their network gives less than 5% (a drawn 1% fold of AQ under the gun was the noise), and before the flop they fold a raised pot two or more others are already in unless they hold JJ+ or AK. Together +0.83 bb/100 against the network alone; five other preflop rules were measured and not added (research/docs/2026-11-23-review-and-plan.md, "The pro's corrections").
 
 Other connectors: `pokerpi.yaml` (a self-hosted bot tournament server, long polling), `testplatform-ws.yaml` (the test platform over a WebSocket, speaking Open Poker's protocol: `uv run --with websockets==14.1 python kestrel/testplatform/ws_platform.py`) and `openpoker.yaml` (a draft until the account exists). The connector format is in [`docs/design.md`](docs/design.md#connector-files).
 

@@ -82,7 +82,21 @@ def run_lib(run):
     return os.path.join(ROOT, cfg.get("lib") or os.path.join("blueprint", "libbp7.so"))
 
 
-def match(a_run, b_run, n_max, K, alpha, margin, dev="cuda", early_shove_bb=0.0, early=None, seed=2026):
+def match(
+    a_run,
+    b_run,
+    n_max,
+    K,
+    alpha,
+    margin,
+    dev="cuda",
+    early_shove_bb=0.0,
+    early=None,
+    seed=2026,
+    bb_defend_bb=0.0,
+    purify=0.0,
+    rules=(),
+):
     """A sequential duplicate match: a vs 8 copies of b, stage by stage on fresh deals; seed sets the deals (the
     pipeline gives every run its own, so no two runs are judged on the same deals)."""
     import torch
@@ -99,13 +113,21 @@ def match(a_run, b_run, n_max, K, alpha, margin, dev="cuda", early_shove_bb=0.0,
         FEAT["early"] = early
     if early_shove_bb:  # a plays by the early-shove rule (a separate object, so b does not; play() reads it)
         a.early_shove_bb = early_shove_bb
+    if bb_defend_bb:  # a's big blind never folds to one small raise heads up (play() reads it)
+        a.bb_defend_bb = bb_defend_bb
+    if purify:  # a never plays an action under this probability
+        a.purify = purify
+    if rules:  # a follows these of the pro's corrections (pro_rules.py); they need the hole cards
+        a.rules = tuple(rules)
     cfg = json.load(open(os.path.join(a_run, "config.json")))
     menu = Menu(cfg.get("menu", "medium"), dev)
     step, xs, looks = n_max // K, [], []
     with torch.no_grad():
         for k in range(K):
-            bk, rk, cd = dealer.deal(step, cards=FEAT["texture"])
-            board = board_of(cd, dealer.P, dev)
+            bk, rk, cd = dealer.deal(step, cards=FEAT["texture"] or bool(rules))
+            board = board_of(cd, dealer.P, dev) if FEAT["texture"] else None
+            if rules:
+                a.holes = torch.as_tensor(cd[:, : 2 * dealer.P], device=dev).view(-1, dealer.P, 2)
             ctx = context(step, dealer.P, dev)
             per = torch.zeros(step, device=dev)
             for seat in range(dealer.P):
@@ -155,6 +177,11 @@ def main():
     ap.add_argument("--early", type=float, default=None,
                     help="match: share of early-stage (winner-take-all) tables, instead of the first run's own")  # fmt: skip
     ap.add_argument("--seed", type=int, default=2026, help="match: the deals (every seed a different set)")
+    ap.add_argument("--bb-defend", type=float, default=0.0,
+                    help="match: the first run's big blind never folds to one raise of at most this many bb, heads up")  # fmt: skip
+    ap.add_argument("--purify", type=float, default=0.0,
+                    help="match: the first run never plays an action under this probability")  # fmt: skip
+    ap.add_argument("--rules", default="", help="match: the first run follows these pro_rules (comma-separated)")
     ap.add_argument("--out")
     a = ap.parse_args()
     if a.cmd == "simulate":
@@ -175,8 +202,15 @@ def main():
             early_shove_bb=a.early_shove_bb,
             early=a.early,
             seed=a.seed,
+            bb_defend_bb=a.bb_defend,
+            purify=a.purify,
+            rules=[r for r in a.rules.split(",") if r],
         )
         res["seed"] = a.seed
+        if a.rules:
+            import pro_rules
+
+            res["rules_fired"] = dict(pro_rules.FIRED)  # decisions in each rule's spot, over every seating
         print(json.dumps({k: v for k, v in res.items() if k != "looks"}))
     if a.out:
         json.dump(res, open(a.out, "w"), indent=1)

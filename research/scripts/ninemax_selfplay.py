@@ -751,6 +751,24 @@ def play(dealer, menu, policies, bk, rk, record=False, dev="cuda", learner=None,
                 probs = probs.clone()
                 probs[no, pm.A - 1] = 0
                 probs = probs / probs.sum(1, keepdim=True)
+            bbd = getattr(pol, "bb_defend_bb", 0) if not isinstance(pol, str) else 0
+            if bbd:  # the big blind never folds to one raise of at most bbd big blinds when everyone else folded
+                gm, im = g[m], i[m]
+                spot = (T.street[gm] == 0) & (im == 1) & (T.pre_raises[gm] == 1) & ((~T.folded[gm]).sum(1) == 2)
+                spot = spot & (T.bet[gm] <= int(round(bbd * BB)))
+                probs = probs.clone()
+                probs[spot, 0] = 0
+                probs = probs / probs.sum(1, keepdim=True)
+            pur = getattr(pol, "purify", 0) if not isinstance(pol, str) else 0
+            if pur:  # never play an action the network gives less than pur (as Kestrel's heads-up blueprint)
+                kept = torch.where(probs >= pur, probs, torch.zeros_like(probs))
+                probs = torch.where(kept.sum(1, keepdim=True) > 0, kept, probs)
+                probs = probs / probs.sum(1, keepdim=True)
+            rl = getattr(pol, "rules", None) if not isinstance(pol, str) else None
+            if rl:  # the pro's preflop corrections (pro_rules.py), with this deal's hole cards
+                import pro_rules
+
+                probs = pro_rules.apply(rl, pol.holes, T, g[m], i[m], probs, legal_k, pm)
             a[m] = torch.multinomial(probs, 1).squeeze(1)
         if record:
             keep = torch.ones_like(i, dtype=torch.bool) if learner is None else torch.isin(pol_of, lids)
