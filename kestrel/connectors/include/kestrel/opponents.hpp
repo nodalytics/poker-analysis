@@ -28,6 +28,7 @@ struct OpponentStats {
     int64_t cbet_folds = 0, cbet_faced = 0;     // folded to the pre-flop raiser's first flop bet / faced one
     int64_t aggressive = 0, passive = 0;        // after the flop: bets and raises / calls
     int64_t saw_flop = 0, showdown = 0;         // saw the flop / showed cards
+    int64_t preshove = 0, preshove_chance = 0;  // moved all in before the flop / hands they acted in before the flop
     // the same six rates' events and chances, counted with forgetting (profile.hpp, kRecentDecay a hand): a player's
     // recent play, which a lifetime average hides when the player changes
     std::array<double, 6> recent_x{}, recent_n{};

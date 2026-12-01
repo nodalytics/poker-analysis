@@ -386,6 +386,22 @@ equivalence stop), in tournament equity. Every rule's spot count is in its resul
 - The opponents are nm51 copies, not people. The rules that lost may do better against the pool the pro plays (and
   several read as cash-game advice); that test needs the rule players (`pipeline_opponents.py`), not yet run.
 
+**The pro's shove test** (`scripts/jammer_test.py`, `results/rules/jammer_nm51.json`). One player who moves all in
+whenever it can, at a table of eight nm51s, rotating through the nine seats on 20,000 deals: nm51 as it is takes
+76 bb/100 from it [72, 80]. An nm51 adapted to it (facing a pre-flop all-in, call with equity of at least T against a
+random hand, fold the rest) takes 214, 233, **245** [239, 250], 224, 146 and 36 bb/100 at T = 0.40 to 0.65. Not
+adapting leaves about two thirds of what this player gives away; it is the size of prize the opponent-reads work
+aims at, for a player this extreme. Against people who shove less often, the gain shrinks and the read needs more
+hands.
+
+Selective shovers (`jamNN`: all in with the top NN% by pre-flop strength), the shover's bb/100 against nm51 as it is
+and adapted at the best T: every hand −79 / −247 (T 0.50), top 50% −20 / −74 (0.55), top 30% −9 / −28 (0.55), top
+15% −3.5 / −5.5 (0.60, and T 0.40 gives the shover +27: a wrong threshold costs more than the read is worth).
+Normal players shove in 7.5% of the hands they act in (bots at the practice tables, 233,148 hands; the highest
+single bot 17.5%); the pro's own shove test reads 64% over 33 hands. **Adopted in Kestrel** as the shove read
+(`apply_shove_read`): rate shrunk towards 7.5% as if seen 30 hands, at least 15 hands, from 25% call with T 0.55 (0.50
+from 75%), else the network.
+
 **Adopted in Kestrel** (`core/src/play_rules.cpp`, for tournament networks, its bots and its advice): purify at 5% and
 rule 6. Not adopted: 1-5.
 

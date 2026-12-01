@@ -532,6 +532,20 @@ def reg_probs(T, g, i, legal, bk, dealer):
     return torch.where((T.street[g] == 0)[:, None], pre, post)
 
 
+_PRE_Q = {}
+
+
+def preflop_quantile(dealer, q):
+    """The q-quantile of preflop strength over random hands (from 200,000 dealt ones, cached per dealer)."""
+    key = id(dealer)
+    if key not in _PRE_Q:
+        bk, _, _ = dealer.deal(200000 // dealer.P + 1)
+        st = strength(dealer, bk, torch.zeros(len(bk), dtype=torch.long, device=bk.device)).flatten()
+        _PRE_Q[key] = st.sort().values
+    v = _PRE_Q[key]
+    return float(v[min(int(q * len(v)), len(v) - 1)])
+
+
 def rule_probs(name, T, g, i, legal, s, dealer, bk=None):
     """Rule-based opponents: reg (a tournament regular, reg_probs; needs bk, every table's buckets), tag (tight-aggressive), maniac (raises and shoves most of the time), station (always
     calls or checks), random (uniform over the legal actions); and (2026-11-27) jammer (all in whenever it can),
@@ -561,6 +575,15 @@ def _rule_probs(name, T, g, i, legal, s, dealer, bk=None):
         return lf / lf.sum(1, keepdim=True)
     if name == "jammer":  # all in whenever it can, else check or call
         a = torch.where(legal[:, -1], legal.shape[1] - 1, 1)
+        return F.one_hot(a, legal.shape[1]).float()
+    if name.startswith("jam") and name[3:].isdigit():  # jamNN: before the flop all in with its top NN% of hands
+        # (by preflop strength), else fold (check when free); after the flop check or call. A selective shover.
+        cut = preflop_quantile(dealer, 1 - int(name[3:]) / 100)
+        pre = T.street[g] == 0
+        owe = T.bet[g] > T.contrib[g, i]
+        a = torch.where(owe, 0, 1)
+        a = torch.where(pre & (s >= cut) & legal[:, -1], legal.shape[1] - 1, a)
+        a = torch.where(~pre, 1, a)
         return F.one_hot(a, legal.shape[1]).float()
     if name == "bluffer":  # an extreme bluffer: weak hands bet or raise its biggest size, medium ones check and call
         A = legal.shape[1]
@@ -768,7 +791,7 @@ def play(dealer, menu, policies, bk, rk, record=False, dev="cuda", learner=None,
             if rl:  # the pro's preflop corrections (pro_rules.py), with this deal's hole cards
                 import pro_rules
 
-                probs = pro_rules.apply(rl, pol.holes, T, g[m], i[m], probs, legal_k, pm)
+                probs = pro_rules.apply(rl, pol.holes, T, g[m], i[m], probs, legal_k, pm, st=s[m], pol=pol)
             a[m] = torch.multinomial(probs, 1).squeeze(1)
         if record:
             keep = torch.ones_like(i, dtype=torch.bool) if learner is None else torch.isin(pol_of, lids)

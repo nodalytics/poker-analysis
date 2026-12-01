@@ -45,6 +45,9 @@ struct NMSpot {
     // safe exploitation (search's exploit_weight > 0): how each opponent plays, by player id (opponent_tilt, from its
     // profile); players not here are played as the network
     std::map<std::string, OpponentTilt> tilts;
+    // each opponent's estimated pre-flop shove rate (play_rules.hpp shove_rate), by player id: facing an all-in from a
+    // player read as an over-shover, Kestrel calls by the measured threshold (apply_shove_read)
+    std::map<std::string, double> shove_rates;
 
     static NMSpot from_json(const nlohmann::json& j);
 };
@@ -63,6 +66,7 @@ struct NMAdvice {
     std::vector<NMOption> options;
     double value_bb = 0;
     int translated = 0;  // bets and raises replayed at a size the network's menu does not have
+    bool shove_read = false;  // the move answers an all-in from a player read as an over-shover (apply_shove_read)
     bool searched = false;  // the advice came from search (a SearchConfig was given and the spot qualifies)
     int samples = 0;
     double ess = 0;      // search: the effective number of deals after weighting by the opponents' actions
