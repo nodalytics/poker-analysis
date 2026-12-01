@@ -1,9 +1,10 @@
-# the build context is the repo root; send only Kestrel and the five networks it ships
+# the build context is the repo root; send only Kestrel and the six networks it ships
 *
 !kestrel/
 kestrel/build/
 kestrel/build-*/
 !research/models/ninemax/nm51/net.*
+!research/models/ninemax/nm46/net.*
 !research/models/ninemax/nm25/net.*
 !research/models/ninemax/nm17/net.*
 !research/models/ninemax/nm30/net.*

@@ -85,7 +85,8 @@ def main():
         "arch": getattr(net, "arch", "mlp"),
         **({"ctx_heads": net.ctx_enc.layers[0].self_attn.num_heads} if hasattr(net, "ctx_enc") else {}),
         "pre_strength": r6(dealer.pre_strength.tolist()),
-        "source": a.model,
+        # the folder and file name only: net.json ships in public releases, and a full path names the machine's user
+        "source": os.path.join(os.path.basename(os.path.dirname(os.path.abspath(a.model))), os.path.basename(a.model)),
     }  # fmt: skip
     json.dump(meta, open(os.path.join(wd, "net.json"), "w"), indent=1)
 

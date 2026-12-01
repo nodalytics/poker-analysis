@@ -69,12 +69,13 @@ To train your own, export it and install it (in a package or as a folder), see [
 | Model | Game | Notes |
 |---|---|---|
 | `nm51` | 9-max tournaments, 10-25bb, ICM | the default (2026-11-29): nm25 trained further against calling stations, bluffers, jammers and odd raise sizes; beats nm25 against each of them and is level with it head to head |
+| `nm46` | 9-max tournaments, 10-25bb, ICM | an option for aggressive tables (2026-11-29): nm25 trained further against two maniacs and a stronger exploiter; about level with nm25 and nm51 head to head (−0.14 and −0.3 bb/100, neither clear of zero) |
 | `nm25` | 9-max tournaments, 10-25bb, ICM | the previous default |
 | `nm17` | 9-max tournaments | an earlier champion |
-
-Every 9-max model keeps Kestrel's early-shove rule: it never shoves a real stack first in from the first two seats (Rules::early_shove_bb, 15bb).
 | `nm30` | progressive knockout (bounty) tournaments | calls wider as an opponent's bounty grows (42.9%, 44.0%, 46.0% for none, small and large) |
 | `nm37` | 6-max cash, 50-250bb | **experimental**: a 30-minute exploiter still wins +5.6 bb/100 against it |
+
+Every 9-max model keeps Kestrel's early-shove rule: it never shoves a real stack first in from the first two seats (Rules::early_shove_bb, 15bb).
 
 Other connectors: `pokerpi.yaml` (a self-hosted bot tournament server, long polling), `testplatform-ws.yaml` (the test platform over a WebSocket, speaking Open Poker's protocol: `uv run --with websockets==14.1 python kestrel/testplatform/ws_platform.py`) and `openpoker.yaml` (a draft until the account exists). The connector format is in [`docs/design.md`](docs/design.md#connector-files).
 
@@ -136,7 +137,7 @@ into Kestrel, so there is nothing to install.
 
 ## Docker (the lab)
 
-`kestrel/Dockerfile` builds the server with nm51, nm25, nm17, nm30 and nm37 and the web app; CI (`kestrel-docker.yml`)
+`kestrel/Dockerfile` builds the server with nm51, nm46, nm25, nm17, nm30 and nm37 and the web app; CI (`kestrel-docker.yml`)
 self-tests every image (nm17, nm30's bounties, nm37's cash) and pushes it to `ghcr.io/nodalytics/kestrel`.
 `kestrel/docker/compose.yml` runs it beside the test platform for unattended bot sessions:
 
