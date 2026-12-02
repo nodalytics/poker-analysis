@@ -265,6 +265,11 @@ void PracticeTournament::play_hand(const std::function<void(const json&)>& emit,
                 if (who[s] >= 0 && s != i)
                     station[s] = is_station(postflop_aggression(players_[who[s]].post_aggressive, players_[who[s]].post_calls));
             apply_station_read(T, i, strength(net.info(), st, bk[i][st]), station, p);
+            std::vector<char> bluffer(9, 0);  // over-bluffers at this table (how often they bet first after the flop)
+            for (int s = 0; s < 9; ++s)
+                if (who[s] >= 0 && s != i)
+                    bluffer[s] = is_bluffer(open_bet_rate(players_[who[s]].open_bets, players_[who[s]].open_chances));
+            apply_bluffer_read(T, i, strength(net.info(), st, bk[i][st]), bluffer, p);
         }
         const int64_t to_call = T.bet - T.contrib[i];
         const int A = T.menu().A;
@@ -312,6 +317,7 @@ void PracticeTournament::play_hand(const std::function<void(const json&)>& emit,
         if (st == 0) pre_acted[i] = 1, pre_shoved[i] |= act == A - 1;
         else if (act >= 2) ++players_[who[i]].post_aggressive;
         else if (act == 1 && to_call > 0) ++players_[who[i]].post_calls;
+        if (st > 0 && to_call == 0) ++players_[who[i]].open_chances, players_[who[i]].open_bets += act >= 2;
         T.step(act);
         std::string said;
         for (auto& o : opts)

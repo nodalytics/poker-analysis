@@ -442,7 +442,7 @@ player, call instead of folding with strength of at least C. Gain over nm51 as i
 | 0.60 | +16.3 | +11.9 | +8.8 | −0.2 | | |
 
 Calling down from 0.30 is worth 16-38 bb/100 against these players, and a wrong read costs at most 1.6 (against a
-tight value-bettor). **Not adopted: no read found.** Two candidate reads were counted in Kestrel's opponent book
+tight value-bettor). On the test platform no read was found at first: two candidate reads were counted in Kestrel's opponent book
 (`bet_shown`/`bluff_shown`: river showdowns where the player made the last bet, and those showing high card; and
 `open_bet`: how often the player bets when no one has bet yet after the flop) and read on the test platform with
 two bluffer bots in the lineup (60 tournaments with nm51): neither separates them. Bluffs rarely reach showdown (0 of
@@ -450,6 +450,29 @@ two bluffer bots in the lineup (60 tournaments with nm51): neither separates the
 medium, bets first 26-29% of the time against 26-40% for the other bots. The next step is to calibrate a read on
 people: HandHQ's 2.4 million hands have showdowns, so how often a player bets first and how often their called bets
 lose can be measured on humans, and checked against each other.
+
+**The read on people** (`scripts/bluff_read.py`, `results/rules/bluff_read_handhq.json`, 2026-12-02). 660,000 HandHQ
+hands; each of 4,219 players' hands in time order, split in half; the read from the first half, the outcome on the
+second: the river bets the player made that were called (the last bet of the hand, so a showdown) and the share they
+lost (net below zero; no cards need be shown). All players lost 34.9% of 8,159. By fifth of the first-half read,
+with a placebo of the reads shuffled between players within a folder (20 draws):
+
+| Read | bottom fifth | top fifth | top − bottom | placebo |
+|---|---|---|---|---|
+| bets first after the flop (`open_bet`) | 0.315 [0.289, 0.342] | 0.420 [0.397, 0.443] | **+0.105** | +0.007, sd 0.013 |
+| bets the river (river bets / river actions) | 0.252 | 0.410 | +0.159 | +0.009, sd 0.027 |
+| postflop aggression (the station read) | 0.356 | 0.347 | −0.009 | −0.002, sd 0.023 |
+
+`open_bet` rises through every fifth and on the shrunk scale Kestrel uses (prior 0.37 as if 20 chances, 30 needed):
+0.31 lost below 0.35, 0.38 at 0.42-0.48, 0.42 at 0.48-0.53, 0.47 at 0.53-0.58 and 0.49 above. A first version
+required two hands shown and read 0.67 lost: a caller who loses mucks, so that kept mostly the callers' wins (the
+cards and the net agreed on 99.95% of those hands, so the outcome was right and the selection wrong). nm51 itself bets
+first 0.529 of the time (5,420 chances, self-play), above the cut.
+
+**Adopted in Kestrel** (`play_rules.hpp` `apply_bluffer_read`, 2026-12-02): read 0.48 or more after 30 chances; facing
+that player's bet or raise after the flop, call instead of folding with strength 0.50 or more. That is the
+conservative arm (+10.9 against the 25% bluffer, −0.2 to −0.6 when wrong): the top human fifth bluffs less than the
+rule bots. Against nm51, which the read flags, it costs −0.2 [−0.9, +0.5].
 
 **Adopted in Kestrel** (`core/src/play_rules.cpp`, for tournament networks, its bots and its advice): purify at 5% and
 rule 6. Not adopted: 1-5.

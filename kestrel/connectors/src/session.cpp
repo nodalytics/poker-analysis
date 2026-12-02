@@ -789,6 +789,8 @@ SessionSummary run_ninemax_session(const ConnectorSpec& spec, const SessionPlan&
                 if (r >= 0) sp.shove_rates[p.id] = r;
                 const double ag = postflop_aggression(stats.value("aggressive", int64_t(0)), stats.value("passive", int64_t(0)));
                 if (ag >= 0) sp.aggression[p.id] = ag;
+                const double ob = open_bet_rate(stats.value("open_bets_n", int64_t(0)), stats.value("open_chances", int64_t(0)));
+                if (ob >= 0) sp.open_bet[p.id] = ob;
             }
         NMAdvice adv = ninemax_decide(net, sp, plan.search_samples > 0 ? &sc : nullptr);
         NMOption pick{"check", 0, 0, 1.0, 1, "check"};

@@ -49,6 +49,19 @@ double postflop_aggression(int64_t aggressive, int64_t passive) {
     return (double(aggressive) + kAggPrior * kAggPriorActs) / (double(n) + kAggPriorActs);
 }
 
+double open_bet_rate(int64_t bets, int64_t chances) {
+    if (chances < kOpenMinChances) return -1;
+    return (double(bets) + kOpenPrior * kOpenPriorChances) / (double(chances) + kOpenPriorChances);
+}
+
+bool apply_bluffer_read(const Table& T, int me, double strength, const std::vector<char>& bluffer, std::vector<float>& p) {
+    const int a = T.aggressor;
+    if (T.street() == 0 || a < 0 || a == me || a >= int(bluffer.size()) || !bluffer[a] || T.bet <= T.contrib[me]) return false;
+    if (strength < kBluffCall || p.size() < 2 || p[0] <= 0) return false;
+    p[1] += p[0], p[0] = 0.0f;
+    return true;
+}
+
 bool apply_station_read(const Table& T, int me, double strength, const std::vector<char>& station, std::vector<float>& p) {
     if (T.street() == 0) return false;
     bool on = false;

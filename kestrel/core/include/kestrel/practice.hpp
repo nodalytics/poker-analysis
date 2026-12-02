@@ -71,6 +71,7 @@ class PracticeTournament {
         double bounty = 0;  // on this player's head, as a share of the prize money
         double won = 0;     // bounty cash collected
         int64_t post_aggressive = 0, post_calls = 0;  // after the flop: bets and raises / calls (the station read)
+        int64_t open_chances = 0, open_bets = 0;  // after the flop, no bet yet on the street: chances / bets (bluffer read)
         int64_t pre_hands = 0, pre_shoves = 0;  // hands it acted in before the flop / moved all in (the shove read)
     };
     const Net& net_;  // the first seat's network: its menu and rules run the table (practice_mismatch keeps them equal)
