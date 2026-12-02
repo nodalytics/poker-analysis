@@ -1,5 +1,5 @@
 // Kestrel's play rules (play_rules.hpp) on spots built by hand: purify, the three-way fold, the shove read and the
-// station read.
+// station read, the bluffer read.
 //   kestrel_play_rules_check
 #include <cmath>
 #include <cstdio>
@@ -82,6 +82,29 @@ int main() {
         check(apply_station_read(T, 1, 0.30, station, q) && q[1] == 1.0f && q[2] == 0.0f, "strength 0.30: no bluff");
         check(!apply_station_read(T, 1, 0.55, station, r) && r[2] == 0.3f, "strength 0.55: the network's own move");
         check(!apply_station_read(T, 1, 0.70, none, z) && z[2] == 0.3f, "no station in the hand: no change");
+    }
+    {  // the bluffer read: UTG raises, the big blind calls; on the flop the big blind checks and UTG bets
+        check(open_bet_rate(10, 20) < 0, "fewer than 30 chances to bet first: no read");
+        check(is_bluffer(open_bet_rate(60, 100)) && !is_bluffer(open_bet_rate(35, 100)),
+              "60 first bets in 100 reads a bluffer; 35 does not");
+        check(!is_bluffer(open_bet_rate(16, 30)) && is_bluffer(open_bet_rate(17, 30)),
+              "after 30 chances: 16 first bets (shrunk to 0.468) is not enough, 17 (0.488) is");
+        Table T(stacks, menu, rules);
+        const int utg = T.actor();
+        T.step(2);
+        while (T.street() == 0) T.step(T.actor() == 1 ? 1 : 0);
+        T.step(1);  // the big blind checks
+        check(T.actor() == utg, "UTG acts after the check");
+        T.step(2);  // and bets
+        while (T.actor() != 1) T.step(0);
+        std::vector<char> bluffer(9, 0), none(9, 0);
+        bluffer[utg] = 1;
+        std::vector<float> p(A, 0.0f), q, r;
+        p[0] = 0.6f, p[1] = 0.4f;
+        q = p, r = p;
+        check(apply_bluffer_read(T, 1, 0.55, bluffer, p) && p[0] == 0.0f && p[1] == 1.0f, "strength 0.55: call, not fold");
+        check(!apply_bluffer_read(T, 1, 0.40, bluffer, q) && q[0] == 0.6f, "strength 0.40: the network's own move");
+        check(!apply_bluffer_read(T, 1, 0.55, none, r) && r[0] == 0.6f, "not a bluffer's bet: no change");
     }
     std::printf("%s\n", ok ? "PASS" : "FAIL");
     return ok ? 0 : 1;

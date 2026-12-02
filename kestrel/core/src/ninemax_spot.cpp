@@ -99,6 +99,9 @@ NMSpot NMSpot::from_json(const json& j) {
     if (j.contains("aggression") && j["aggression"].is_object())  // {player id: estimated postflop aggression}
         for (auto& [id, r] : j["aggression"].items())
             if (r.is_number()) s.aggression[id] = std::clamp(r.get<double>(), 0.0, 1.0);
+    if (j.contains("open_bet") && j["open_bet"].is_object())  // {player id: estimated rate of betting first postflop}
+        for (auto& [id, r] : j["open_bet"].items())
+            if (r.is_number()) s.open_bet[id] = std::clamp(r.get<double>(), 0.0, 1.0);
     return s;
 }
 
@@ -114,6 +117,7 @@ json NMAdvice::to_json() const {
     if (searched) j["searched"] = true, j["samples"] = samples, j["ess"] = ess, j["ess_fallback"] = ess_fallback;
     if (shove_read) j["shove_read"] = true;
     if (station_read) j["station_read"] = true;
+    if (bluffer_read) j["bluffer_read"] = true;
     if (field_players > 0) j["field_players"] = field_players;
     return j;
 }
@@ -313,6 +317,11 @@ NMAdvice ninemax_decide(const Net& net, const NMSpot& sp, const SearchConfig* se
                 if (auto it = sp.aggression.find(sp.players[who[s]].id); it != sp.aggression.end())
                     station[s] = is_station(it->second);
         adv.station_read = apply_station_read(T, me, strength(net.info(), st, bk[st]), station, p);
+        std::vector<char> bluffer(9, 0);
+        for (int s = 0; s < 9; ++s)
+            if (who[s] >= 0 && s != me)
+                if (auto it = sp.open_bet.find(sp.players[who[s]].id); it != sp.open_bet.end()) bluffer[s] = is_bluffer(it->second);
+        adv.bluffer_read = apply_bluffer_read(T, me, strength(net.info(), st, bk[st]), bluffer, p);
     }
     json seats = json::array();
     for (int s = 0; s < 9; ++s) {

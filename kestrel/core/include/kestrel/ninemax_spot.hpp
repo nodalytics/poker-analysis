@@ -58,6 +58,9 @@ struct NMSpot {
     // each opponent's estimated postflop aggression (play_rules.hpp postflop_aggression), by player id: after the flop
     // with a player read as a calling station in the hand, Kestrel bets its value big and stops bluffing
     std::map<std::string, double> aggression;
+    // each opponent's estimated rate of betting first after the flop (play_rules.hpp open_bet_rate), by player id:
+    // facing a bet from a player read as an over-bluffer, Kestrel calls instead of folding with 0.50 or more
+    std::map<std::string, double> open_bet;
 
     static NMSpot from_json(const nlohmann::json& j);
 };
@@ -77,6 +80,7 @@ struct NMAdvice {
     double value_bb = 0;
     int translated = 0;  // bets and raises replayed at a size the network's menu does not have
     bool station_read = false;  // the move was changed by a calling station's read (apply_station_read)
+    bool bluffer_read = false;  // a fold became a call against an over-bluffer (apply_bluffer_read)
     int field_players = 0;              // a multi-table tournament: the players left in the field (else 0)
     std::vector<double> field_equity;   // and each Kestrel seat's expected prize over the field (in the ladder's money)
     bool shove_read = false;  // the move answers an all-in from a player read as an over-shover (apply_shove_read)

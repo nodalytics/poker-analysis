@@ -55,4 +55,20 @@ inline bool is_station(double aggression) { return aggression >= 0 && aggression
 // the only one); below kStationBluff never bet or raise. Returns whether it applied.
 bool apply_station_read(const Table& T, int me, double strength, const std::vector<char>& station, std::vector<float>& p);
 
+// Reading an over-bluffer (2026-12-02, research/scripts/bluffer_test.py and bluff_read.py): after the flop, facing a
+// bet or raise from a player who bluffs too much, calling instead of folding with strength 0.50 or more takes 11, 18
+// and 24 bb/100 more than nm51 from a player bluffing 25%, 50% and 85% of its weak hands, and costs 0.2 to 0.6 when
+// the player is not one. The read is how often a player bets when no one has bet yet after the flop: on 660,000 real
+// hands (HandHQ), players whose rate reads 0.48 or more (the top fifth) lost 42.0% [39.7, 44.3] of their called river
+// bets later on, against 31.5% for the bottom fifth and 34.9% for all (placebo spread +0.007, sd 0.013).
+constexpr double kOpenPrior = 0.37, kOpenPriorChances = 20;  // shrunk towards the median player as if seen 20 chances
+constexpr int kOpenMinChances = 30;
+constexpr double kBluffOpenBet = 0.48, kBluffCall = 0.50;
+// a player's estimated rate of betting first after the flop, or -1 with too few chances
+double open_bet_rate(int64_t bets, int64_t chances);
+inline bool is_bluffer(double open_bet) { return open_bet >= kBluffOpenBet; }
+// after the flop, facing a bet or raise whose last aggressor is flagged in `bluffer` (per seat): with strength of at
+// least kBluffCall, the fold's share goes to the call. Returns whether it changed the move probabilities.
+bool apply_bluffer_read(const Table& T, int me, double strength, const std::vector<char>& bluffer, std::vector<float>& p);
+
 }  // namespace kestrel

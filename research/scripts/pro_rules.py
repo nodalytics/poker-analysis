@@ -125,6 +125,11 @@ def apply(rules, holes, T, g, i, probs, legal, menu, st=None, pol=None):
             tot = p.sum(1, keepdim=True)
             p[:, 1] += (tot.squeeze(1) == 0).float()
             probs[bluff] = p / p.sum(1, keepdim=True)
+    if "count_open" in rules:  # measure only (2026-12-02): after the flop with no bet yet on the street, the chances
+        # and the probability of betting (Kestrel's bluffer read, play_rules.hpp open_bet_rate, on this network)
+        m = ~pre & ~(bet > T.contrib[g, i])
+        FIRED["open_n"] = FIRED.get("open_n", 0) + int(m.sum())
+        FIRED["open_b"] = FIRED.get("open_b", 0.0) + float(probs[m, 2:].sum())
     if "vs_bluffer" in rules:  # an adapted player against a known over-bluffer (seat pol.target_seat) after the flop
         # (bluffer_test.py): facing a bet or raise whose last aggressor is that player, with strength of at least
         # pol.call_t, call instead of folding (the fold's share goes to the call)
