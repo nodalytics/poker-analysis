@@ -150,7 +150,9 @@ NMAdvice ninemax_decide(const Net& net, const NMSpot& sp, const SearchConfig* se
     const double scale = double(BB) / sp.bb;
     std::vector<int64_t> stacks(9, 0);
     for (int s = 0; s < 9; ++s)
-        if (who[s] >= 0) stacks[s] = std::max<int64_t>(1, std::llround(sp.players[who[s]].stack * scale));
+        // rounded up: with a big blind of more than 100 platform chips, a chip or two beyond a call rounded to the call
+        // and the player read as all in ("it is not X's turn" on their next move, 2026-12-02); up, they keep a chip
+        if (who[s] >= 0) stacks[s] = std::max<int64_t>(1, int64_t(std::ceil(sp.players[who[s]].stack * scale - 1e-6)));
     Rules replay = net.info().rules;
     replay.ante_bb = sp.ante / sp.bb;
     if (sp.ante_each) {  // every player has paid the ante: it leaves the stacks and lies in the pot as dead money
@@ -239,8 +241,9 @@ NMAdvice ninemax_decide(const Net& net, const NMSpot& sp, const SearchConfig* se
             double target = a.add >= 0    ? double(T.contrib[s]) + a.add * scale
                             : a.left >= 0 ? double(T.avail[s]) - a.left * scale
                                           : double(base[s]) + a.to * scale;
-            // all-in when the platform says so, or within half a platform chip of it (rounding)
-            int64_t total = a.kind == "allin" || target >= double(T.avail[s]) - 0.5 * scale - 0.5 ? T.avail[s] : std::llround(target);
+            // all-in when the platform says so, or within half a platform chip of it plus the chip the stack's rounding
+            // up may add
+            int64_t total = a.kind == "allin" || target >= double(T.avail[s]) - 0.5 * scale - 1.0 ? T.avail[s] : std::llround(target);
             bool on_menu = total == T.avail[s];
             for (int k = 0; k < T.menu().S; ++k) on_menu = on_menu || (L[2 + k] && std::fabs(t[k] - double(total)) <= 0.5);
             adv.translated += !on_menu;

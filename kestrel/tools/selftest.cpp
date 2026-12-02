@@ -374,11 +374,40 @@ int main(int argc, char** argv) {
                                                      std::to_string(wrong) + " not for their own seat");
             lineup.eq(bad_model, 0, "seats with the wrong model");
         }
+    // odd chips (2026-12-02): a big blind of 340 platform chips is 0.29 of Kestrel's; a player with 341 who called 340 has
+    // a chip left and acts again on the flop (stacks rounded down read them all in: "it is not net20's turn"), and a
+    // raise to 341 not marked all-in is still all in
+    Check odd{"odd chips", 0};
+    {
+        auto spot = [](const std::string& me, const json& acts, const json& board) {
+            json players = json::array();
+            for (auto& [id, st] : std::vector<std::pair<std::string, int>>{
+                     {"net20", 341}, {"net23", 3785}, {"net32", 746}, {"kestrel", 2759}, {"net4", 5566}, {"net13", 7796}, {"net30", 6007}})
+                players.push_back({{"id", id}, {"stack", st}});
+            return NMSpot::from_json({{"game", "ninemax"}, {"players", players}, {"button", "net30"}, {"me", me}, {"sb", 170},
+                                      {"bb", 340}, {"ante", 340}, {"hole", {"8s", "Ks"}}, {"board", board}, {"actions", acts},
+                                      {"payouts", {0.4, 0.3, 0.2, 0.1}}});
+        };
+        json folds = json::array();
+        for (auto p : {"net32", "kestrel", "net4", "net13", "net30"})
+            folds.push_back({{"player", p}, {"street", 0}, {"kind", "fold"}, {"to", 0}});
+        json called = folds;
+        called.push_back({{"player", "net20"}, {"street", 0}, {"kind", "call"}, {"to", 340}});
+        called.push_back({{"player", "net23"}, {"street", 0}, {"kind", "check"}, {"to", 340}});
+        auto a1 = ninemax_decide(net, spot("net20", called, {"Jc", "Qc", "Jd"}));
+        odd.eq(a1.error.empty() && !a1.options.empty(), 1, "a chip left after calling: " + a1.error);
+        json shoved = folds;
+        shoved.push_back({{"player", "net20"}, {"street", 0}, {"kind", "raise"}, {"to", 341}});
+        auto a2 = ninemax_decide(net, spot("net23", shoved, json::array()));
+        bool raises = false;
+        for (auto& o : a2.options) raises |= o.action == "raise" || o.action == "allin";
+        odd.eq(a2.error.empty() && !a2.options.empty() && !raises, 1, "a raise to the whole stack is all in: " + a2.error);
+    }
     bool ok = true;
     std::printf("kestrel self-test: %zu 9-max hands, %d ICM cases, %d heads-up decisions, %d with the defence floor "
                 "(%d floored), %d replayed platform decisions\n", V["hands"].size(), c, hc, fc, floored, rdec);
     for (Check* k : {&actor, &street, &legal, &targets, &feat, &str, &logit, &value, &done, &pay, &eq0, &icmc, &hturn,
-                     &hnode, &hbk, &hn, &hkind, &hprob, &hto, &fagree, &rturn, &rprob, &rto, &mwc, &bfwd, &bval, &srch, &pko, &lineup}) {
+                     &hnode, &hbk, &hn, &hkind, &hprob, &hto, &fagree, &rturn, &rprob, &rto, &mwc, &bfwd, &bval, &srch, &pko, &lineup, &odd}) {
         std::printf("  %-6s %-10s %6ld checks, worst error %.2e (tolerance %.0e)%s\n", k->bad ? "FAIL" : "ok",
                     k->name.c_str(), k->n, k->worst, k->tol, k->bad ? "" : "");
         if (k->bad) {
