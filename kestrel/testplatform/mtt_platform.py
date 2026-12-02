@@ -64,6 +64,9 @@ class BotTable(Tournament):
     def bb(self):
         return self.mtt.bb()
 
+    def bot_payouts(self):
+        return self.mtt.ladder[: len(self.mtt.alive())]
+
     def play_hand(self):
         if len(self.ring) < 2:
             return
@@ -97,6 +100,9 @@ class MTT(Tournament):
 
     def bb(self):
         return 20 * round(1.5 ** (self.hands // 10))  # blinds rise every 10 of the client's hands
+
+    def bot_payouts(self):
+        return self.ladder[: len(self.alive())]
 
     def alive(self):
         return [p for p in self.names if p not in self.places]

@@ -18,11 +18,14 @@ Usage: uv run python ../kestrel/testplatform/ninemax_platform.py [--port 8793] [
 
 import argparse
 import json
+import os
 import random
 import secrets
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
 from pokerkit import Automation, Mode, NoLimitTexasHoldem
 
@@ -39,6 +42,8 @@ AUTO = (
     Automation.CHIPS_PULLING,
 )
 PAYOUTS = [0.30, 0.20, 0.145, 0.105, 0.08, 0.065, 0.05, 0.035, 0.02]
+# the "net" bot asks a Kestrel server for its move (a second kestreld serve on this computer, --lan off)
+NET_URL = os.environ.get("KESTREL_BOT_URL", "http://127.0.0.1:8796/v1/decide")
 RANKS = "23456789TJQKA"
 STREETS = {0: "preflop", 3: "flop", 4: "turn", 5: "river"}
 BOTS = ["limper", "station", "odd", "tag", "minraiser", "odd", "limper", "tag"]
@@ -48,6 +53,8 @@ BOTS = ["limper", "station", "odd", "tag", "minraiser", "odd", "limper", "tag"]
 #   ally      tag, but never bets or raises into another live ally and folds to an ally's bet unless strong
 #             (soft play between colluders)
 #   bluffer   weak hands bet or raise the pot 85% of the time, medium ones check and call (2026-12-02)
+#   net       a Kestrel network: the spot goes to $KESTREL_BOT_URL's /v1/decide, the move is drawn by its
+#             probabilities (2026-12-02; the field's payouts but not the field, as a single table shows them)
 
 
 def strength(hole, board):
@@ -230,9 +237,44 @@ class Tournament:
                   "stack": st.stacks[i]})  # fmt: skip
         self.board_events()
 
+    def bot_payouts(self):
+        return PAYOUTS[: len(self.ring)]
+
+    def net_move(self, i):
+        """A Kestrel network's move: the spot as the connector would send it, a move drawn by the probabilities."""
+        st, me = self.state, self.order[i]
+        spot = {
+            "game": "ninemax",
+            "players": [{"id": p, "stack": self.start[p]} for p in self.ring if p in self.start],
+            "button": self.order[-1], "me": me, "sb": self.sb_, "bb": self.bb_, "ante": self.ante,
+            "hole": [repr(c) for c in st.hole_cards[i]],
+            "board": [repr(c) for cs in st.board_cards for c in cs],
+            "actions": [{"player": a["player"], "street": a["street"], "kind": a["type"], "to": a["to"]}
+                        for a in self.actions],
+            "payouts": self.bot_payouts(),
+        }  # fmt: skip
+        req = Request(NET_URL, json.dumps(spot).encode(), {"Content-Type": "application/json"})
+        try:
+            opts = json.load(urlopen(req, timeout=60)).get("options") or []
+        except HTTPError as e:  # keep the spot and the server's reason, and check or call, as a connector falls back:
+            # a stack of a chip or two beyond a call reads as all in to Kestrel ("it is not X's turn"), 2026-12-02
+            with open(os.environ.get("KESTREL_BOT_ERRORS", "netbot_errors.jsonl"), "a") as f:
+                f.write(json.dumps({"spot": spot, "status": e.code, "body": e.read().decode(errors="replace")}) + "\n")
+            return ("call", 0) if max(st.bets) > st.bets[i] else ("check", 0)
+        if not opts:
+            raise RuntimeError("no move from " + NET_URL)
+        r, acc = self.rng.random(), 0.0
+        for o in opts:
+            acc += o["prob"]
+            if r < acc:
+                break
+        return o["action"], o["to"]
+
     def bot(self, i):
         st, name = self.state, self.order[i]
         kind = self.kind[name]
+        if kind == "net":
+            return self.net_move(i)
         hole = st.hole_cards[i]
         board = [c for cs in st.board_cards for c in cs]
         s = strength(hole, board)

@@ -146,9 +146,13 @@ platform's `--field off`), mean prize as a share of the pool: 45 players paying 
 against 0.097 (−0.016 [−0.031, −0.000]); 90 players paying 14, 200 each, 0.065 against 0.054 (+0.011 [−0.007,
 +0.028]). Field ICM cashes less often in both (52% against 58%, 50% against 59%) and finishes high more often: it
 plays for chips where the table-only view plays to survive, which against these rule bots (who bust each other
-quickly) is worth about as much. Not an improvement shown; it is the right equity model for a field, and a connector
-can turn it off. A field can also be a
-constant: `{value: "${env:KESTREL_..._USER}"}`. `answer` says how a move is sent: `${action}` through a map of action
+quickly) is worth about as much. Against a field of nm51s (the platform's `net` bot: every other seat asks a second
+Kestrel server, `KESTREL_BOT_URL`, for its move and draws it; 45 players paying 9, 400 tournaments each), 0.0211
+against 0.0279 (−0.0068 [−0.0157, +0.0021]; a fair share is 0.0222), in the money 17% against 23%, average place
+26.3 against 22.8. The three together, weighted by their variance: −0.006 [−0.013, +0.001]. Not an improvement in any
+field tried, and if anything worse; it is the right equity model for a field, and a connector can turn it off.
+
+A field can also be a constant: `{value: "${env:KESTREL_..._USER}"}`. `answer` says how a move is sent: `${action}` through a map of action
 names, and `${amount}` as the street total (`amount: to`) or the chips put in now (`add`); `"${num:amount}"` sends it
 as a number.
 
