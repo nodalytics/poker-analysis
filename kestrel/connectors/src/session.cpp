@@ -396,6 +396,10 @@ SessionSummary run_ninemax_session(const ConnectorSpec& spec, const SessionPlan&
     const double unit = std::pow(10.0, -answer.value("decimals", 0));  // whole chips unless the platform says otherwise
     const auto poll = std::chrono::milliseconds(spec.raw["transport"].value("poll_ms", 250));
     const bool ante_each = spec.raw.contains("game") && spec.raw["game"].value("ante", "big_blind") == "each";
+    // a multi-table tournament's field (players_left, field_stacks, average_stack) is used unless the connector says
+    // game: {field_icm: off}, which plays every table as if it were the whole tournament (as before 2026-12-02)
+    const json fic = spec.raw.contains("game") ? spec.raw["game"].value("field_icm", json(true)) : json(true);
+    const bool field_icm_on = !(fic == false || fic == "off");
     // values carried from every response into the next requests, e.g. {turn_id: /turn_id} for ${turn_id}
     const json carry = spec.raw.contains("session") ? spec.raw["session"].value("vars", json::object()) : json::object();
     const json* status_route = flow.contains("status") ? &routes[flow["status"].get<std::string>()] : nullptr;
@@ -743,6 +747,12 @@ SessionSummary run_ninemax_session(const ConnectorSpec& spec, const SessionPlan&
             }
         if (json pay = at(r, fields, "payouts"); pay.is_array())
             for (auto& x : pay) sp.payouts.push_back(num(x));
+        // a multi-table tournament: the rest of the field (NMSpot), when the connector names it
+        if (json v = at(r, fields, "players_left"); field_icm_on && !v.is_null()) sp.players_left = int(num(v));
+        if (json v = at(r, fields, "average_stack"); field_icm_on && !v.is_null()) sp.average_stack = num(v);
+        if (json v = at(r, fields, "field_stacks"); field_icm_on && v.is_array())  // numbers, or items {stack}
+            for (auto& x : v)
+                if (double st = num(x.is_object() ? x.value("stack", json()) : x); st > 0) sp.field_stacks.push_back(st);
         // usernames: a connector's players may name a `name` field; else the player id is the name
         std::map<std::string, std::string> name_of;
         for (auto& p : players) name_of[id_of(p["id"])] = p.contains("name") && !p["name"].is_null() ? id_of(p["name"]) : id_of(p["id"]);
@@ -824,6 +834,7 @@ SessionSummary run_ninemax_session(const ConnectorSpec& spec, const SessionPlan&
         std::string chose = pick.label.empty() ? pick.action : pick.label;
         cur_line["hole"] = hole;
         cur_line["decisions"].push_back({{"street", street}, {"chose", chose}});
+        if (adv.field_players > 0) cur_line["decisions"].back()["field_players"] = adv.field_players;  // ICM over the field
         if (plan.store && !adv.embedding.empty())  // the spot as the network saw it, for finding similar spots later
             cur_spots.push_back({street, adv.view.value("pos", ""), chose, adv.embedding});
         std::string summary;
@@ -840,6 +851,7 @@ SessionSummary run_ninemax_session(const ConnectorSpec& spec, const SessionPlan&
                    {"chose", chose}, {"to", pick.to}, {"translated", adv.translated}, {"value_bb", adv.value_bb},
                    {"model", plan.model}, {"error", adv.error}, {"street", street}, {"board", sp.board},
                    {"tournament", int(sum.tournaments.size()) + 1}});
+        if (adv.field_players > 0) ev["field_players"] = adv.field_players;
         ev["places"] = json::array();
         for (auto& x : sum.tournaments) ev["places"].push_back(x["place"]);
         emit(ev);

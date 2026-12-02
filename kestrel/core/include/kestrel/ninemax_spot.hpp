@@ -41,6 +41,13 @@ struct NMSpot {
     std::vector<NMAction> actions;    // the hand so far, in order
     std::vector<double> payouts;      // prize shares for places 1..; empty: chips (winner takes all). With bounties,
                                       // payouts and bounties are in the same money and are scaled together
+    // a multi-table tournament (2026-12-02): the rest of the field, for ICM over it (icm.hpp field_icm). payouts are
+    // then the field's ladder, places 1.. (any length). Either every remaining player's stack (this table's
+    // included), or how many are left with their average stack (or neither: the others at this table's average).
+    // With players_left at most this table's players and no field_stacks, the table is the field.
+    int players_left = 0;
+    std::vector<double> field_stacks;
+    double average_stack = 0;
 
     // safe exploitation (search's exploit_weight > 0): how each opponent plays, by player id (opponent_tilt, from its
     // profile); players not here are played as the network
@@ -70,6 +77,8 @@ struct NMAdvice {
     double value_bb = 0;
     int translated = 0;  // bets and raises replayed at a size the network's menu does not have
     bool station_read = false;  // the move was changed by a calling station's read (apply_station_read)
+    int field_players = 0;              // a multi-table tournament: the players left in the field (else 0)
+    std::vector<double> field_equity;   // and each Kestrel seat's expected prize over the field (in the ladder's money)
     bool shove_read = false;  // the move answers an all-in from a player read as an over-shover (apply_shove_read)
     bool searched = false;  // the advice came from search (a SearchConfig was given and the spot qualifies)
     int samples = 0;

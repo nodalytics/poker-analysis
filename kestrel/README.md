@@ -82,6 +82,16 @@ Tournament models also follow two measured rules (2026-12-01, `core/src/play_rul
 
 **Reading calling stations** (2026-12-01): Kestrel also counts each player's bets and raises against their calls after the flop. A player whose aggression reads below 0.20 after at least 30 of those (shrunk towards 0.5 as if seen 20) is a calling station. After the flop with one still in the hand, Kestrel bets or raises its biggest size short of all in with strength of 0.60 or better, and never bets or raises below 0.50 (no bluffs: a station calls them). Against a station that plays every hand this takes 28 bb/100 more than nm51's own play; against one that plays its top 30%, 8 more (`research/scripts/station_test.py`). Misread against a normal player it changes the result by −0.4 bb/100 [−1.1, +0.3], within noise. Normal players read 0.55 to 0.71. The answer is marked `station_read` in `/v1/decide`; a spot sent to `/v1/decide` can carry `"aggression": {player: value}`.
 
+**Multi-table tournaments** (2026-12-02). A tournament connector can also say how many players are left in the whole tournament and their stacks (`players_left`, `field_stacks` or `average_stack`), with `payouts` as the whole tournament's ladder. Kestrel then takes ICM over the field rather than over its own table: it works out what each finishing place at its table is worth in the whole tournament and plays the table with those payouts (`field_icm` in `core/src/icm.cpp`; at the final table that is the ladder itself). `kestrel_field_icm_check` checks it against drawing the whole field's finishing order, and checks that the table's view stays within 1-5% of the spread of equities over the field (a 45-player field two tables from the final, the bubble, 900 left with 135 paid), at under 80 ms a table, once a hand. The test platform has a multi-table mode (5 tables of 9 by default, tables broken and balanced as players bust):
+
+```
+uv --project research run python kestrel/testplatform/mtt_platform.py --tables 5 --paid 9 &      # 127.0.0.1:8794
+kestreld play kestrel/connectors/testplatform-mtt.yaml --model research/models/ninemax/nm51 \
+    --tournaments 20 --hands 100000 --out sessions/mtt --pack research/blueprint/pack
+```
+
+Each decision in the session log records `field_players`, the field it was played over. Without the field's fields, or with `game: {field_icm: off}` in the connector, a tournament is played as a single table, as before. Measured against that on the test platform with nm51, field ICM was not better: −0.016 [−0.031, −0.000] of the prize pool a tournament with 45 players paying 9, +0.011 [−0.007, +0.028] with 90 paying 14. It cashes less often and finishes high more often (it plays for chips, where the single-table view plays every table as a final table), which against these rule bots evens out (`docs/design.md`, Connector files).
+
 Other connectors: `pokerpi.yaml` (a self-hosted bot tournament server, long polling), `testplatform-ws.yaml` (the test platform over a WebSocket, speaking Open Poker's protocol: `uv run --with websockets==14.1 python kestrel/testplatform/ws_platform.py`) and `openpoker.yaml` (a draft until the account exists). The connector format is in [`docs/design.md`](docs/design.md#connector-files).
 
 Advice for one spot, in the platform's own chips (`to` is the street total):
@@ -96,6 +106,8 @@ curl -s -X POST http://127.0.0.1:8790/v1/decide -H 'Content-Type: application/js
 Add `"solver": "search"` (or `search-robust`, and optionally `"samples": 512`) to search the spot; each option then
 also carries `q_bb`, its searched value in big blinds of ICM equity, and the answer says `searched`, `samples` and
 `ess` (the effective number of deals after weighting by the opponents' moves).
+
+In a multi-table tournament add `"players_left"` and `"field_stacks"` (or `"average_stack"`), with `"payouts"` as the whole tournament's ladder; the answer then carries `field_players`, and each seat in `view` its `field_icm`, its expected prize over the field.
 
 The web app shows every running table live, each on its own screen. Switch screens with tabs or keys `1`–`9`, press `g` for a grid of all tables, `n` to start a new table and `t` to change theme. Each screen shows:
 - the cards, the pot and the betting as it happens;
@@ -187,7 +199,7 @@ The data it reads (the network `models/ninemax/nm17/net.bin` and the heads-up pa
 |---|---|
 | `core/` | game state (port of `ninemax_engine.Tables`), ICM, network features and forward pass, heads-up blueprint and buckets |
 | `connectors/` | connector files, the codecs (`acpc` heads-up, `structured` tables), the session runners, the server and the JSON-RPC gateway |
-| `testplatform/` | a PokerKit 9-max tournament platform for testing table connectors |
+| `testplatform/` | PokerKit tournament platforms for testing table connectors: one 9-max table (`ninemax_platform.py`), several tables with the field reported (`mtt_platform.py`), and the WebSocket one (`ws_platform.py`) |
 | `docs/design.md` | the design |
 | `assets/` | the logo: `logo.svg` (app icon), `logo-mark.svg` (the bird), `logo-animated.svg` (hovering, for busy states) |
 | `connectors/*.yaml` | connector files; `slumbot.yaml` is the worked example |

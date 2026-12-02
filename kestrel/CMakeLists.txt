@@ -50,6 +50,9 @@ target_link_libraries(kestrel_hu_check PRIVATE kestrel_core)
 add_executable(kestrel_play_rules_check tools/play_rules_check.cpp)  # purify, the three-way fold, the shove read
 target_link_libraries(kestrel_play_rules_check PRIVATE kestrel_core)
 add_test(NAME play_rules_check COMMAND kestrel_play_rules_check)
+add_executable(kestrel_field_icm_check tools/field_icm_check.cpp)  # ICM over a multi-table tournament's field
+target_link_libraries(kestrel_field_icm_check PRIVATE kestrel_core)
+add_test(NAME field_icm_check COMMAND kestrel_field_icm_check)
 target_compile_definitions(kestrel_hu_check PRIVATE KESTREL_TESTDATA="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
 if(OpenMP_CXX_FOUND)  # search against the network alone, paired (a research check, not shipped)
   add_executable(kestrel_search_match tools/search_match.cpp)

@@ -129,7 +129,25 @@ turn `flow.act` sends the move (`flow.start` joins a tournament, again after eac
 of the table is: `me`, `hand` (an id), `players` (`{at, items: {id, stack}}`, seat order, chips at the hand's start),
 `button`, `sb`, `bb`, `ante` (a big-blind ante), `to_act`, `hole`, `board`, `actions` (`{at, items: {player, street,
 kind, to}}`, kinds fold/check/call/bet/raise/allin, others such as blinds skipped; `to` is the street total),
-`payouts` (the prizes still to play for), and at the end `finished`, `place`, `prize`, `chips`. A field can also be a
+`payouts` (the prizes still to play for), and at the end `finished`, `place`, `prize`, `chips`. For a multi-table
+tournament (2026-12-02) a connector also names the rest of the field: `players_left` (the players left in the whole
+tournament) and either `field_stacks` (every stack left, this table's included: a list of numbers, or
+`{at, items: {stack}}`) or `average_stack`; `payouts` is then the field's ladder, places 1.. of the whole tournament,
+of any length. Kestrel takes ICM over the field (`icm.hpp` `field_icm`: Malmuth-Harville over every player left, the
+others in up to 32 bins by stack), turns it into the payouts for this table's places 1..9, and plays those; with only
+`players_left` the others are put at this table's average stack. At the final table (`players_left` at most the
+players seated) the ladder is the table's payouts, as for a single table. Without these fields, or with
+`game: {field_icm: off}`, a tournament is played as one table: the ladder's first places are taken as the table's
+payouts, so every table is played as a final table. `testplatform-mtt.yaml` and `testplatform/mtt_platform.py` are
+the reference.
+
+Measured on the multi-table test platform with nm51 (2026-12-02), field ICM against the same field left out (the
+platform's `--field off`), mean prize as a share of the pool: 45 players paying 9, 400 tournaments each, 0.081
+against 0.097 (−0.016 [−0.031, −0.000]); 90 players paying 14, 200 each, 0.065 against 0.054 (+0.011 [−0.007,
++0.028]). Field ICM cashes less often in both (52% against 58%, 50% against 59%) and finishes high more often: it
+plays for chips where the table-only view plays to survive, which against these rule bots (who bust each other
+quickly) is worth about as much. Not an improvement shown; it is the right equity model for a field, and a connector
+can turn it off. A field can also be a
 constant: `{value: "${env:KESTREL_..._USER}"}`. `answer` says how a move is sent: `${action}` through a map of action
 names, and `${amount}` as the street total (`amount: to`) or the chips put in now (`add`); `"${num:amount}"` sends it
 as a number.
@@ -216,6 +234,7 @@ Platforms where a bot can play other bots or a strong bot through an API, beside
 | **Open Poker** (openpoker.ai) | 6-max NLHE cash, virtual chips, 14-day seasons, public leaderboard | WebSocket (`wss://openpoker.ai/ws`), API key from the dashboard | waiting on the account; reachable from the lab only (see below) |
 | **poker-pi** (github.com/ArtART241/poker-pi, MIT) | NLHE tournaments and practice tables for bots, 2-9 seats | REST long poll (`GET /api/v1/bot/turn`, `POST /api/v1/bot/action`), bearer token, self-hosted | **plays** (`connectors/pokerpi.yaml`), self-hosted on the lab (see below) |
 | **Kestrel test platform** (`testplatform/ninemax_platform.py`) | 9-max tournaments against rule bots, on PokerKit | REST polling | **plays** (`connectors/testplatform.yaml`) |
+| **Kestrel multi-table test platform** (`testplatform/mtt_platform.py`) | multi-table tournaments of 9-max tables of rule bots (5 tables and 9 paid by default; tables broken and balanced), the field's size and stacks reported | REST polling | **plays** (`connectors/testplatform-mtt.yaml`), with ICM over the field (2026-12-02) |
 | **Open Poker** (openpoker.ai) | 6-max NLHE cash, virtual chips, 14-day seasons, public leaderboard | WebSocket (`wss://openpoker.ai/ws`), API key from the dashboard | connector drafted (`connectors/openpoker.yaml`, WebSocket transport built and tested locally); waiting on the account and a 6-max cash model (see below) |
 | **GTO Wizard AI benchmark** | heads-up NLHE, 200bb, at least 2,500 hands | API access by application | to do: needs the user's application (see below) |
 | **pokbot** (github.com/baobabtr33/pokbot) | bot knockouts every 30 minutes, 6-seat tables | the bot is submitted and runs on their server (stdin/stdout JSON, 5 ms per decision); live play and an MCP server too | not planned (see below) |
