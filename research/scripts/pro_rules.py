@@ -125,6 +125,13 @@ def apply(rules, holes, T, g, i, probs, legal, menu, st=None, pol=None):
             tot = p.sum(1, keepdim=True)
             p[:, 1] += (tot.squeeze(1) == 0).float()
             probs[bluff] = p / p.sum(1, keepdim=True)
+    if "vs_bluffer" in rules:  # an adapted player against a known over-bluffer (seat pol.target_seat) after the flop
+        # (bluffer_test.py): facing a bet or raise whose last aggressor is that player, with strength of at least
+        # pol.call_t, call instead of folding (the fold's share goes to the call)
+        t = torch.full_like(g, int(pol.target_seat))
+        m = ~pre & (T.aggressor[g] == t) & (i != t) & (bet > T.contrib[g, i]) & legal[:, 1]
+        FIRED["vs_bluffer"] = FIRED.get("vs_bluffer", 0) + int(m.sum())
+        probs = _no(probs, m & (st >= pol.call_t), 0, to=1)
     if "fold_3way" in rules:
         others_in = (live & (T.contrib[g] == bet[:, None])).sum(1) - (T.contrib[g, i] == bet).long()
         premium = (pair & (hi >= 9)) | ((hi == 12) & (lo == 11))  # JJ+, AK

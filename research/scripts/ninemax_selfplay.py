@@ -592,7 +592,9 @@ def _rule_probs(name, T, g, i, legal, s, dealer, bk=None):
         owe = T.bet[g] > T.contrib[g, i]
         a = torch.where(pre & (s < cut) & owe, 0, 1)
         return F.one_hot(a, legal.shape[1]).float()
-    if name == "bluffer":  # an extreme bluffer: weak hands bet or raise its biggest size, medium ones check and call
+    if name == "bluffer" or (name.startswith("bluff") and name[5:].isdigit()):  # an extreme bluffer: weak hands bet
+        # or raise its biggest size, medium ones check and call; bluffNN (2026-12-02) bluffs NN% of its weak hands
+        rate = 0.85 if name == "bluffer" else int(name[5:]) / 100
         A = legal.shape[1]
         big = torch.where(
             legal[:, 2 : A - 1].any(1),
@@ -605,8 +607,8 @@ def _rule_probs(name, T, g, i, legal, s, dealer, bk=None):
         owe = T.bet[g] > T.contrib[g, i]
         give_up = torch.where(owe, 0, 1)  # fold to a bet, else check
         # weak: 85% the biggest raise, 15% give up; medium: call or check; strong: half raise, half call
-        p[ar, big] += torch.where(weak, 0.85, torch.where(strong, 0.5, 0.0))
-        p[ar, give_up] += torch.where(weak, 0.15, 0.0)
+        p[ar, big] += torch.where(weak, rate, torch.where(strong, 0.5, 0.0))
+        p[ar, give_up] += torch.where(weak, 1 - rate, 0.0)
         p[ar, 1] += torch.where(weak, 0.0, torch.where(strong, 0.5, 1.0))
         return p
     if name in ("raise3x", "raise5x", "raise8x"):  # a regular, raising only to its own size (its menu: open3/5/8)

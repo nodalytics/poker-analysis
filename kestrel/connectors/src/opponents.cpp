@@ -2,6 +2,10 @@
 
 #include <algorithm>
 
+#include "kestrel/headsup.hpp"
+
+extern "C" int evaluate_7cards(int a, int b, int c, int d, int e, int f, int g);
+
 #include "kestrel/profile.hpp"
 
 #include "kestrel/store.hpp"
@@ -10,6 +14,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <set>
 
 namespace kestrel {
@@ -27,6 +32,8 @@ OpponentStats from_json(const json& j) {
     s.threebet_chance = g("threebet_chances"), s.cbet_folds = g("cbet_folds"), s.cbet_faced = g("cbet_faced");
     s.aggressive = g("aggressive"), s.passive = g("passive"), s.saw_flop = g("saw_flop"), s.showdown = g("showdown");
     s.preshove = g("preshove_n"), s.preshove_chance = g("preshove_chances");  // books before 2026-12-01: 0
+    s.bet_shown = g("bet_shown_n"), s.bluff_shown = g("bluff_shown_n");          // books before 2026-12-02: 0
+    s.open_chances = g("open_chances"), s.open_bets = g("open_bets_n");
     if (j.contains("shown") && j["shown"].is_array())
         for (auto& x : j["shown"]) s.shown.push_back(x);
     for (int d = 0; d < 6; ++d) {  // the forgetting counts (books written before 2026-11-17 have none: start empty)
@@ -48,6 +55,8 @@ json OpponentStats::to_json() const {
             {"went_to_showdown", pct(showdown, saw_flop)},
             {"shove", pct(preshove, preshove_chance)},
             {"preshove_n", preshove}, {"preshove_chances", preshove_chance},
+            {"bluff_shown", pct(bluff_shown, bet_shown)}, {"bet_shown_n", bet_shown}, {"bluff_shown_n", bluff_shown},
+            {"open_bet", pct(open_bets, open_chances)}, {"open_bets_n", open_bets}, {"open_chances", open_chances},
             // the counts, so the book can be read back and the rates recomputed
             {"vpip_n", vpip}, {"pfr_n", pfr}, {"threebet_n", threebet}, {"threebet_chances", threebet_chance},
             {"cbet_folds", cbet_folds}, {"cbet_faced", cbet_faced}, {"aggressive", aggressive}, {"passive", passive},
@@ -106,6 +115,32 @@ void OpponentBook::record(const std::string& platform, const std::vector<std::st
         }
     }
     if (!board.empty() && board.size() >= 3) flop_seen = true;
+    // the bluff read: who made the last bet or raise after the flop, and whether a river showdown showed nothing
+    std::string last_bettor;
+    for (auto& a : acts)
+        if (a.street >= 1 && (a.kind == "bet" || a.kind == "raise" || a.kind == "allin")) last_bettor = a.player;
+    // after the flop, each street: a player acting while no one has bet yet had the chance to bet first
+    std::map<std::string, int64_t> open_n, open_b;
+    {
+        int street = -1;
+        bool bet = false;
+        for (auto& a : acts) {
+            if (a.street < 1) continue;
+            if (a.street != street) street = a.street, bet = false;
+            const bool aggr = a.kind == "bet" || a.kind == "raise" || a.kind == "allin";
+            if (!bet && (aggr || a.kind == "check")) ++open_n[a.player], open_b[a.player] += aggr;
+            bet |= aggr;
+        }
+    }
+    int bluff = -1;  // -1: not read; 0 a made hand; 1 high card
+    if (!last_bettor.empty() && board.size() == 5)
+        if (auto it = shown.find(last_bettor); it != shown.end() && it->second.size() == 2) try {
+                int c[7];
+                for (int k = 0; k < 2; ++k) c[k] = card_from(it->second[k]);
+                for (int k = 0; k < 5; ++k) c[2 + k] = card_from(board[k]);
+                bluff = evaluate_7cards(c[0], c[1], c[2], c[3], c[4], c[5], c[6]) > 6185;  // 6186-7462: high card
+            } catch (const std::exception&) {
+            }
     for (auto& name : in) {
         OpponentStats& s = plat[name];
         double x0[kProfileDim], n0[kProfileDim];
@@ -115,6 +150,8 @@ void OpponentBook::record(const std::string& platform, const std::vector<std::st
         s.threebet += three.count(name), s.threebet_chance += three_chance.count(name);
         s.cbet_faced += faced.count(name), s.cbet_folds += folded_cbet.count(name);
         s.preshove_chance += acted_pre.count(name), s.preshove += shoved_pre.count(name);
+        if (bluff >= 0 && name == last_bettor) ++s.bet_shown, s.bluff_shown += bluff;
+        if (auto it = open_n.find(name); it != open_n.end()) s.open_chances += it->second, s.open_bets += open_b[name];
         if (flop_seen && !folded_pre.count(name)) ++s.saw_flop;
         for (auto& a : acts)
             if (a.player == name && a.street >= 1) {

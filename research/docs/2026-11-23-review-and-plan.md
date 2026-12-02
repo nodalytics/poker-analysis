@@ -427,6 +427,30 @@ platform's bots, 40,000 to 750,000 hands each), 0.00 for its `station1`. **Adopt
 (`apply_station_read`): aggression shrunk towards 0.5 as if seen 20 actions, at least 30, below 0.20 a station; then
 B 0.50, V 0.60.
 
+**Over-bluffers** (`scripts/bluffer_test.py`, `results/rules/bluffer_nm51.json` and `bluffer_misread_nm51.json`,
+2026-12-02). One player who bets or raises its biggest size with NN% of its weak hands (strength under 0.35), checks
+and calls its medium ones and raises half its strong ones (`bluffNN`; `bluffer` is 85%), at a table of eight nm51s,
+nine seats, 20,000 deals. The adapted nm51 (pro_rules `vs_bluffer`): after the flop, facing a bet or raise from that
+player, call instead of folding with strength of at least C. Gain over nm51 as it is (bb/100, paired):
+
+| C | bluffs 85% (−154 as is) | 50% (−146) | 25% (−139) | misread: nm51 | tag | reg |
+|---|---|---|---|---|---|---|
+| 0.20 | +41.1 | +28.6 | +14.8 | −0.5 | | |
+| **0.30** | +38.3 [+35.6, +41.0] | +27.6 | +15.5 [+13.2, +17.9] | −0.0 [−0.8, +0.7] | −1.6 [−2.7, −0.5] | −0.5 [−1.4, +0.5] |
+| 0.40 | +31.1 | +21.0 | +12.3 | −0.2 | | |
+| 0.50 | +23.5 | +17.7 | +10.9 | −0.2 | −0.6 | −0.4 |
+| 0.60 | +16.3 | +11.9 | +8.8 | −0.2 | | |
+
+Calling down from 0.30 is worth 16-38 bb/100 against these players, and a wrong read costs at most 1.6 (against a
+tight value-bettor). **Not adopted: no read found.** Two candidate reads were counted in Kestrel's opponent book
+(`bet_shown`/`bluff_shown`: river showdowns where the player made the last bet, and those showing high card; and
+`open_bet`: how often the player bets when no one has bet yet after the flop) and read on the test platform with
+two bluffer bots in the lineup (60 tournaments with nm51): neither separates them. Bluffs rarely reach showdown (0 of
+50 shown bets were high card, for every bot), and the platform's bluffer, whose crude hand strength calls most hands
+medium, bets first 26-29% of the time against 26-40% for the other bots. The next step is to calibrate a read on
+people: HandHQ's 2.4 million hands have showdowns, so how often a player bets first and how often their called bets
+lose can be measured on humans, and checked against each other.
+
 **Adopted in Kestrel** (`core/src/play_rules.cpp`, for tournament networks, its bots and its advice): purify at 5% and
 rule 6. Not adopted: 1-5.
 
