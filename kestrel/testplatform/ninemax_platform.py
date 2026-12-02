@@ -47,6 +47,7 @@ BOTS = ["limper", "station", "odd", "tag", "minraiser", "odd", "limper", "tag"]
 #   tilter    tag, but after losing 15bb or more in a hand plays loose and aggressive for 25 hands (tilt)
 #   ally      tag, but never bets or raises into another live ally and folds to an ally's bet unless strong
 #             (soft play between colluders)
+#   bluffer   weak hands bet or raise the pot 85% of the time, medium ones check and call (2026-12-02)
 
 
 def strength(hole, board):
@@ -285,6 +286,13 @@ class Tournament:
                 )
             kind = "tag"
         if kind == "station":
+            return ("call", 0) if to_call else ("check", 0)
+        if kind == "bluffer":  # (2026-12-02) weak hands bet or raise the pot 85% of the time, medium ones check and
+            # call, strong ones raise half the time: the over-bluffer of research's bluffer_test.py
+            if s < 0.35:
+                return ("raise", max(st.bets) + pot) if can_raise and r < 0.85 else (("fold", 0) if to_call else ("check", 0))
+            if s > 0.7 and can_raise and r < 0.5:
+                return "raise", max(st.bets) + pot * 0.75
             return ("call", 0) if to_call else ("check", 0)
         if kind == "limper":
             if st.street_index == 0 and to_call <= self.bb_ and s > 0.25:

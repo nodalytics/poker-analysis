@@ -36,6 +36,9 @@ def main():
     a = ap.parse_args()
     dev = "cuda"
     dealer = run_dealer(a.run, run_lib(a.run), None, 9, 0, dev, a.seed, "/tmp/station_test")
+    bk0, _, _ = dealer.raw(1 << 16)  # the tag and reg rule players' pre-flop thresholds, as in the trainer
+    pre_s = dealer.pre_strength[torch.tensor(bk0[:, :, 0].ravel(), device=dev)]
+    dealer.pre_q = (torch.quantile(pre_s, 0.88).item(), torch.quantile(pre_s, 0.65).item())
     net, _ = load(a.run, dealer.B, dev)
     menu = Menu(json.load(open(os.path.join(a.run, "config.json"))).get("menu", "medium"), dev)
     arms = {"network": net}
