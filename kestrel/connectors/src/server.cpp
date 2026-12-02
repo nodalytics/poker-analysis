@@ -46,7 +46,7 @@ namespace kestrel {
 
 namespace {
 
-constexpr const char* VERSION = "0.5.3";
+constexpr const char* VERSION = "0.5.4";
 
 // the models and solvers a table can play with; heads-up connectors take the heads-up blueprint
 TexasSolverConfig ts_config(const ServeOptions& o) {
