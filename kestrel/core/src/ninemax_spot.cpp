@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <mutex>
 #include <numeric>
 
 #include "kestrel/buckets.hpp"
@@ -13,6 +14,60 @@
 namespace kestrel {
 
 using json = nlohmann::json;
+
+namespace {
+
+double bounties_of(const NMSpot& sp) {
+    double b = 0;
+    for (auto& p : sp.players) b += std::max(p.bounty, 0.0);
+    return b;
+}
+
+// the other players in the field (a multi-table tournament), or none: the table is the field
+std::vector<double> field_others(const NMSpot& sp) {
+    const int n = int(sp.players.size());
+    std::vector<double> others;
+    if (!sp.field_stacks.empty()) {  // every stack left, this table's included: take out the nearest to each of ours
+        others = sp.field_stacks;
+        for (auto& p : sp.players) {
+            if (others.empty()) break;
+            auto it = std::min_element(others.begin(), others.end(),
+                                       [&](double a, double b) { return std::fabs(a - p.stack) < std::fabs(b - p.stack); });
+            others.erase(it);
+        }
+        return others;
+    }
+    if (sp.players_left <= n) return others;
+    const int m = sp.players_left - n;
+    double table = 0;
+    for (auto& p : sp.players) table += p.stack;
+    double each = table / n;  // no average given: the others at this table's average
+    if (sp.average_stack > 0) each = std::max(1e-9, (sp.average_stack * sp.players_left - table) / m);
+    others.assign(m, each);
+    return others;
+}
+
+// field_icm is a few tens of milliseconds; a hand's decisions share their starting stacks, so keep the last few
+FieldIcm cached_field_icm(const std::vector<double>& table, const std::vector<double>& others, const std::vector<double>& ladder) {
+    struct Entry {
+        std::vector<double> table, others, ladder;
+        FieldIcm f;
+    };
+    static std::mutex mu;
+    static std::vector<Entry> cache;
+    {
+        std::lock_guard<std::mutex> g(mu);
+        for (auto& e : cache)
+            if (e.table == table && e.others == others && e.ladder == ladder) return e.f;
+    }
+    FieldIcm f = field_icm(table, others, ladder);
+    std::lock_guard<std::mutex> g(mu);
+    if (cache.size() >= 16) cache.erase(cache.begin());
+    cache.push_back({table, others, ladder, f});
+    return f;
+}
+
+}  // namespace
 
 NMSpot NMSpot::from_json(const json& j) {
     NMSpot s;
@@ -31,6 +86,9 @@ NMSpot NMSpot::from_json(const json& j) {
             s.actions.push_back({a.at("player").get<std::string>(), a.value("street", -1), a.at("kind").get<std::string>(),
                                  a.value("to", 0.0), a.value("add", -1.0), a.value("left", -1.0)});
     s.payouts = j.value("payouts", std::vector<double>{});
+    s.players_left = j.value("players_left", 0);
+    s.field_stacks = j.value("field_stacks", std::vector<double>{});
+    s.average_stack = j.value("average_stack", 0.0);
     if (j.contains("exploit") && j["exploit"].is_object())  // {player id: {fold, call, raise}}
         for (auto& [id, t] : j["exploit"].items())
             s.tilts[id] = {std::clamp(t.value("fold", 1.0), 0.1, 10.0), std::clamp(t.value("call", 1.0), 0.1, 10.0),
@@ -56,6 +114,7 @@ json NMAdvice::to_json() const {
     if (searched) j["searched"] = true, j["samples"] = samples, j["ess"] = ess, j["ess_fallback"] = ess_fallback;
     if (shove_read) j["shove_read"] = true;
     if (station_read) j["station_read"] = true;
+    if (field_players > 0) j["field_players"] = field_players;
     return j;
 }
 
@@ -105,6 +164,18 @@ NMAdvice ninemax_decide(const Net& net, const NMSpot& sp, const SearchConfig* se
     ctx.pay.assign(9, 0.0);
     if (sp.payouts.empty()) ctx.pay[0] = 1.0;
     for (size_t k = 0; k < sp.payouts.size() && k < 9; ++k) ctx.pay[k] = sp.payouts[k];
+    if (auto others = field_others(sp); !others.empty()) {  // a multi-table tournament: the table's payouts from ICM over the field
+        std::vector<double> table(9, 0.0);
+        for (int s = 0; s < 9; ++s)
+            if (who[s] >= 0) table[s] = sp.players[who[s]].stack;
+        const auto f = cached_field_icm(table, others, sp.payouts.empty() ? std::vector<double>{1.0} : sp.payouts);
+        ctx.pay = f.pay;
+        adv.field_equity.assign(9, 0.0);
+        for (int s = 0; s < 9; ++s) adv.field_equity[s] = f.field[s];
+        adv.field_players = int(others.size()) + n;
+        if (bounties_of(sp) > 0)  // knockouts: the prizes in the ladder's money, as the bounties are
+            for (auto& x : ctx.pay) x *= f.table_scale;
+    }
     double bounties = 0;
     for (auto& p : sp.players) bounties += std::max(p.bounty, 0.0);
     if (bounties > 0) {  // knockouts: the prizes and the bounties as shares of all the money at stake
@@ -250,6 +321,7 @@ NMAdvice ninemax_decide(const Net& net, const NMSpot& sp, const SearchConfig* se
                          {"stack_bb", double(T.avail[s] - T.contrib[s]) / BB}, {"in_bb", double(T.contrib[s]) / BB},
                          {"folded", bool(T.folded[s])}, {"allin", bool(T.allin[s])}, {"icm", ctx.eq0[s]},
                          {"bounty", s < int(ctx.bounty.size()) ? ctx.bounty[s] : 0.0},
+                         {"field_icm", adv.field_equity.empty() ? json(nullptr) : json(adv.field_equity[s])},
                          {"hole", s == me ? json{sp.hole[0], sp.hole[1]} : json(nullptr)}, {"you", s == me}});
     }
     const double pot = double(std::accumulate(T.contrib.begin(), T.contrib.end(), int64_t(0)) + T.dead) / BB;

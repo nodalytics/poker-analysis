@@ -453,7 +453,11 @@ def main():
     a = ap.parse_args()
     if a.bots:
         BOTS[:] = a.bots.split(",")
-    plat = Platform(a.players, a.seed)
+    serve(Platform(a.players, a.seed), a.port)
+
+
+def serve(plat, port):
+    """Answer plat.handle(method, path, query, body) as JSON on 127.0.0.1:port (also used by mtt_platform.py)."""
 
     class H(BaseHTTPRequestHandler):
         def reply(self, method):
@@ -478,7 +482,7 @@ def main():
         def log_message(self, *args):
             pass
 
-    ThreadingHTTPServer(("127.0.0.1", a.port), H).serve_forever()
+    ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()
 
 
 if __name__ == "__main__":
