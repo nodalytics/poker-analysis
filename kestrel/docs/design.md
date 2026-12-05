@@ -123,8 +123,8 @@ decides where Kestrel sends its `KESTREL_*` keys, so adding and removing is allo
 another device even with the access token, unless the server is started with `--connector-edits token`. In the Docker
 image, Kestrel's own connectors are inside the image and yours are kept in the data volume
 (`/data/config/kestrel/connectors`); every request reaches the container from Docker's network rather than from
-127.0.0.1, so adding from the app there needs `--connector-edits token` (or `docker compose cp FILE
-kestrel:/data/config/kestrel/connectors/`).
+127.0.0.1, so the image starts with `--connector-edits token` (2026-12-05): any device with the access token may add
+and remove connectors there. Without it, `docker compose cp FILE kestrel:/data/config/kestrel/connectors/` still works.
 
 | Section | What the user writes |
 |---|---|

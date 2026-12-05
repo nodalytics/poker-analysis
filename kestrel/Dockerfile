@@ -41,4 +41,8 @@ ENTRYPOINT ["kestreld"]
 CMD ["serve", "--port", "8890", "--lan", "on", "--ws-port", "0", "--tcp-port", "0", \
      "--web", "/opt/kestrel/share/kestrel/web", "--assets", "/opt/kestrel/share/kestrel/assets", \
      "--connectors", "/opt/kestrel/share/kestrel/connectors", "--models", "/opt/kestrel/share/kestrel/models/ninemax", \
-     "--pack", "/data/pack", "--out", "/data/sessions", "--db", "/data/kestrel.db"]
+     "--pack", "/data/pack", "--out", "/data/sessions", "--db", "/data/kestrel.db", \
+     "--connector-edits", "token"]
+# --connector-edits token: every request reaches the container from Docker's network, never from 127.0.0.1, so without it
+# no one could add a connector from the app; with it, any device holding the access token can (added ones are kept in
+# /data/config/kestrel/connectors, in the volume)
