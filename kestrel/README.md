@@ -34,6 +34,8 @@ Kestrel serves the same methods on four interfaces, all on this computer:
 kestreld check kestrel/connectors/slumbot.yaml        # what it talks to and which KESTREL_* variables it reads
 kestreld play kestrel/connectors/slumbot.yaml --hands 1000 --out sessions/slumbot --pack research/blueprint/pack
 kestreld list                                          # every connector in ~/.config/kestrel/connectors
+kestreld connectors add my-platform.yaml               # check a file and add it to your connectors ([--replace])
+kestreld connectors list                               # Kestrel's own and yours;  kestreld connectors remove NAME
 kestreld play kestrel/connectors/slumbot.yaml --hands 100 --out sessions/ts --pack research/blueprint/pack \
     --solver texassolver --texassolver tools/TexasSolver/build/console_solver \
     --texassolver-resources tools/TexasSolver/resources   # model + solver: the blueprint with TexasSolver

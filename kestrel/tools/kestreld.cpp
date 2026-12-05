@@ -11,6 +11,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <vector>
 #include <string>
 
@@ -41,6 +42,8 @@ int usage() {
                  "       kestreld models list|install PACKAGE.tar.gz|verify NAME [--dir DIR]\n"
                  "       kestreld mcp [--port 8790]        MCP over stdio for LLMs and agents\n"
                  "       kestreld check CONNECTOR\n"
+                 "       kestreld connectors list | add FILE [--replace] | remove NAME   the connectors (yours are kept in\n"
+                 "                     ~/.config/kestrel/connectors; add checks a file before copying it there)\n"
                  "       kestreld db [--db FILE] stats|sessions|import DIR...|collusion [CONNECTOR]   the database (default\n"
                  "                     ~/.local/share/kestrel/kestrel.db); import: session folders' hands.jsonl\n"
                  "       kestreld play CONNECTOR --hands N --out DIR [--pack DIR] [--model M]\n"
@@ -57,7 +60,9 @@ int usage() {
                  "                      [--out DIR] [--resolve-iters N] [--resolve-floor on|off] [--search-samples N]\n"
                  "                      [--db FILE|off]\n"
                  "                      [--texassolver BIN --texassolver-resources DIR]\n"
-                 "                      [--public-host NAME]... (served under that domain: token only) [--config DIR]\n");
+                 "                      [--public-host NAME]... (served under that domain: token only) [--config DIR]\n"
+                 "                      [--connector-edits local|token]  who may add and remove connectors from the app\n"
+                 "                      (local: this computer only, the default; token: any device with the access token)\n");
     return 2;
 }
 }
@@ -167,6 +172,62 @@ std::filesystem::path exe_dir(const char* argv0) {
     return std::filesystem::absolute(argv0, ec).parent_path();
 }
 
+// kestreld connectors list | add FILE [--replace] | remove NAME: the connectors Kestrel plays with. Kestrel's own come
+// with it (share/kestrel/connectors, read-only); yours are kept in the connectors folder (default_dir), where add
+// copies a file after checking it and remove deletes one. The app picks changes up at once, without a restart.
+int connectors_command(int argc, char** argv) {
+    const std::string shipped = (exe_dir(argv[0]).parent_path() / "share" / "kestrel" / "connectors").string();
+    const std::string mine = default_dir();
+    const std::string cmd = argc >= 3 ? argv[2] : "list";
+    try {
+        if (cmd == "list" && argc <= 3) {
+            int bad = 0;
+            for (auto& [dir, label] : {std::pair{shipped, "with Kestrel"}, std::pair{mine, "added by you"}}) {
+                std::vector<std::string> errors;
+                auto all = load_connectors(dir, &errors);
+                std::printf("%s (%s): %zu\n", label, dir.c_str(), all.size());
+                for (auto& c : all)
+                    std::printf("  %-24s %-10s %d players  %s\n", c.name.c_str(), c.codec.c_str(), c.players,
+                                c.hosts.empty() ? "" : c.hosts.front().c_str());
+                for (auto& e : errors) std::printf("  not loaded: %s\n", e.c_str());
+                bad += int(errors.size());
+            }
+            return bad ? 1 : 0;
+        }
+        if (cmd == "add" && argc >= 4) {
+            bool replace = false;
+            for (int k = 4; k < argc; ++k) {
+                if (std::string(argv[k]) == "--replace") replace = true;
+                else return usage();
+            }
+            std::ifstream f(argv[3], std::ios::binary);
+            if (!f) throw std::runtime_error(std::string("cannot read ") + argv[3]);
+            std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+            std::vector<std::string> taken;
+            for (auto& c : load_connectors(shipped)) taken.push_back(c.name);
+            auto c = install_connector(text, mine, taken, replace);
+            std::printf("added %s (codec %s, %d players) as %s\n", c.name.c_str(), c.codec.c_str(), c.players,
+                        c.path.c_str());
+            for (auto& h : c.hosts) std::printf("  talks to   %s\n", h.c_str());
+            for (auto& e : c.env) std::printf("  reads env  %s%s\n", e.c_str(), std::getenv(e.c_str()) ? "" : "  (not set)");
+            return 0;
+        }
+        if (cmd == "remove" && argc == 4) {
+            if (remove_connector(argv[3], mine)) {
+                std::printf("removed %s\n", argv[3]);
+                return 0;
+            }
+            for (auto& c : load_connectors(shipped))
+                if (c.name == argv[3]) throw std::runtime_error(c.name + " comes with Kestrel and cannot be removed");
+            throw std::runtime_error(std::string("no connector named ") + argv[3] + " in " + mine);
+        }
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "kestreld: %s\n", e.what());
+        return 1;
+    }
+    return usage();
+}
+
 // the user's data folder ($XDG_DATA_HOME/kestrel, else ~/.local/share/kestrel): sessions and kestrel.db
 std::filesystem::path data_dir() {
     namespace fs = std::filesystem;
@@ -185,6 +246,7 @@ ServeOptions defaults(const char* argv0) {
     ServeOptions o;
     o.web = (share / "web").string(), o.assets = (share / "assets").string();
     o.connectors = {(share / "connectors").string(), default_dir()};
+    o.connectors_mine = default_dir();
     o.models = default_models_dir();
     o.extra_models = {(share / "models").string(), (share / "models" / "ninemax").string()};
     o.out = (data / "sessions").string();
@@ -259,7 +321,7 @@ int mcp_command(int argc, char** argv) {
         }).detach();
         for (int k = 0; k < 100 && !running(); ++k) std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
-    return mcp_stdio(o.port, "0.5.6");
+    return mcp_stdio(o.port, "0.5.7");
 }
 
 // the desktop app's server: as a double-click, without opening the browser
@@ -338,6 +400,7 @@ int main(int argc, char** argv) {
     if (std::string(argv[1]) == "mcp") return mcp_command(argc, argv);
     if (argc >= 2 && std::string(argv[1]) == "luck") return luck_command(argc, argv);
     if (argc >= 2 && std::string(argv[1]) == "models") return models_command(argc, argv);
+    if (argc >= 2 && std::string(argv[1]) == "connectors") return connectors_command(argc, argv);
     if (argc >= 2 && std::string(argv[1]) == "list") {
         std::string dir = argc >= 3 ? argv[2] : default_dir();
         std::vector<std::string> errors;
@@ -373,10 +436,15 @@ int main(int argc, char** argv) {
             else if (a == "--tcp-port") o.tcp_port = std::stoi(v);
             else if (a == "--db") o.db = v == "off" ? "" : v;
             else if (a == "--public-host") o.public_hosts.push_back(v);
+            else if (a == "--connector-edits") {
+                if (v != "local" && v != "token") return usage();
+                o.remote_connector_edits = v == "token";
+            }
             else if (a == "--config") o.token_file = v + "/token";
             else return usage();
         }
         o.connectors.push_back(default_dir());
+        o.connectors_mine = default_dir();
         if (o.token_file.empty()) o.token_file = config_dir() + "/token";
         if (const char* ph = std::getenv("KESTREL_PUBLIC_HOSTS")) {  // comma-separated, as --public-host (compose sets it)
             std::string all = ph;

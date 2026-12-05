@@ -15,6 +15,10 @@ struct ServeOptions {
     std::string ts_bin, ts_resources;  // TexasSolver's console_solver and resources/, if installed
     int ts_threads = 8;
     std::vector<std::string> connectors;
+    std::string connectors_mine;  // where connectors added from the app go (one of `connectors`); empty: no adding
+    // other devices with the access token may add and remove connectors too (--connector-edits token). Off by default:
+    // a connector chooses where Kestrel sends its KESTREL_* keys, so it is as trusted as this computer's own files
+    bool remote_connector_edits = false;
     std::string web, assets;
     std::string out = "sessions";
     bool open_browser = false;  // open the web app once listening (a double-click start)

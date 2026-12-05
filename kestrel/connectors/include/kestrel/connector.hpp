@@ -27,6 +27,14 @@ struct ConnectorSpec {
 ConnectorSpec load_connector(const std::string& path);
 std::vector<ConnectorSpec> load_connectors(const std::string& dir, std::vector<std::string>* errors = nullptr);
 
+// Add a connector (its YAML or JSON text) to a folder as <name>.yaml, after the same checks as loading one. Refuses a
+// name already in `taken` (connectors in other folders) and, unless `replace`, one already in the folder. Written to a
+// temporary file and renamed, so a half-written connector is never loaded.
+ConnectorSpec install_connector(const std::string& text, const std::string& dir, const std::vector<std::string>& taken,
+                                bool replace = false);
+// Remove the connector of that name from a folder; false if the folder has none.
+bool remove_connector(const std::string& name, const std::string& dir);
+
 json render(const json& tmpl, const std::map<std::string, std::string>& vars);
 
 class Transport {

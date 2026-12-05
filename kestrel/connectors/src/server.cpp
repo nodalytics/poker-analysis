@@ -46,7 +46,7 @@ namespace kestrel {
 
 namespace {
 
-constexpr const char* VERSION = "0.5.6";
+constexpr const char* VERSION = "0.5.7";
 
 // the models and solvers a table can play with; heads-up connectors take the heads-up blueprint
 TexasSolverConfig ts_config(const ServeOptions& o) {
@@ -486,13 +486,54 @@ int serve(const ServeOptions& o) {
         }).detach();
     });
 
-    srv.Get("/v1/connectors", [&](const httplib::Request&, httplib::Response& res) {
+    // the folders are read on every request, so a file copied in by hand is played at once; reload says so explicitly
+    // (and reports files that do not load) for clients that expect a reload step
+    auto list_connectors = [&](const httplib::Request&, httplib::Response& res) {
         std::vector<std::string> errors;
         json a = json::array();
         for (auto& c : all_connectors(o, &errors))
             a.push_back({{"name", c.name}, {"codec", c.codec}, {"players", c.players}, {"path", c.path},
-                         {"hosts", c.hosts}, {"env", c.env}, {"big", c.big}, {"stack", c.stack}});
-        reply(res, {{"connectors", a}, {"not_loaded", errors}});
+                         {"hosts", c.hosts}, {"env", c.env}, {"big", c.big}, {"stack", c.stack},
+                         {"mine", !o.connectors_mine.empty() &&
+                                      std::filesystem::path(c.path).parent_path() == std::filesystem::path(o.connectors_mine)}});
+        reply(res, {{"connectors", a}, {"not_loaded", errors}, {"can_add", !o.connectors_mine.empty()},
+                    {"folders", o.connectors}, {"added_to", o.connectors_mine}});
+    };
+    srv.Get("/v1/connectors", list_connectors);
+    srv.Post("/v1/connectors/reload", list_connectors);
+
+    // adding and removing connectors: from this computer only. A connector says where Kestrel connects and which
+    // KESTREL_* variables (API keys) it sends there, so another device, even with the access token, may not add one
+    auto this_computer = [&](const httplib::Request& req) {
+        const std::string host = req.get_header_value("Host");
+        const bool via_public = std::find(o.public_hosts.begin(), o.public_hosts.end(), host) != o.public_hosts.end();
+        // the pre-routing check has already required the token from anywhere but this computer
+        return o.remote_connector_edits || ((req.remote_addr == "127.0.0.1" || req.remote_addr == "::1") && !via_public);
+    };
+    srv.Post("/v1/connectors", [&, this_computer](const httplib::Request& req, httplib::Response& res) {
+        if (!this_computer(req)) return reply(res, {{"error", "connectors are added on this computer only (or start Kestrel with --connector-edits token)"}}, 403);
+        if (o.connectors_mine.empty()) return reply(res, {{"error", "this server has no folder for added connectors"}}, 409);
+        json body = json::parse(req.body, nullptr, false);
+        if (body.is_discarded() || !body.is_object() || !body.contains("text") || !body["text"].is_string())
+            return reply(res, {{"error", "need text (the connector file's YAML or JSON)"}}, 400);
+        std::vector<std::string> taken;
+        for (auto& d : o.connectors)
+            if (std::filesystem::path(d) != std::filesystem::path(o.connectors_mine))
+                for (auto& c : load_connectors(d)) taken.push_back(c.name);
+        try {
+            auto c = install_connector(body["text"].get<std::string>(), o.connectors_mine, taken,
+                                       body.value("replace", false));
+            reply(res, {{"added", c.name}, {"codec", c.codec}, {"players", c.players}, {"hosts", c.hosts}, {"env", c.env}});
+        } catch (const std::exception& x) {
+            reply(res, {{"error", x.what()}}, 400);
+        }
+    });
+    srv.Delete(R"(/v1/connectors/([A-Za-z0-9._-]{1,64}))", [&, this_computer](const httplib::Request& req, httplib::Response& res) {
+        if (!this_computer(req)) return reply(res, {{"error", "connectors are removed on this computer only (or start Kestrel with --connector-edits token)"}}, 403);
+        const std::string name = req.matches[1];
+        if (o.connectors_mine.empty() || !remove_connector(name, o.connectors_mine))
+            return reply(res, {{"error", "no added connector named " + name + " (Kestrel's own cannot be removed)"}}, 404);
+        reply(res, {{"removed", name}});
     });
 
     srv.Get("/v1/engines", [&](const httplib::Request&, httplib::Response& res) {

@@ -163,6 +163,10 @@ dialog { border: 1px solid var(--line); border-radius: 18px; background: var(--p
 dialog::backdrop { background: rgba(5,6,10,.6); backdrop-filter: blur(3px); }
 dialog h2 { margin: 0 0 14px; font-size: 18px; }
 label { display: block; color: var(--muted); font-size: 12px; margin: 12px 0 6px; }
+textarea { width: 100%; min-height: 220px; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: 12px/1.45 ui-monospace, monospace; resize: vertical; box-sizing: border-box; }
+.connbar { display: flex; gap: 8px; margin-top: 8px; }
+.connbar .btn { padding: 5px 10px; font-size: 12px; }
+.err { color: var(--loss, #e5484d); font-size: 12px; margin-top: 8px; white-space: pre-wrap; }
 select, input { width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; }
 .reach { margin-top: 10px; font-size: 12px; color: var(--muted); }
 .row-end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
@@ -188,6 +192,7 @@ select, input { width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px
   <div class="seg" id="kind" style="margin-bottom:6px"><button data-k="session" class="on">Play a platform</button><button data-k="practice">Practice tournament (9-max)</button></div>
   <div id="sessionFields">
   <label>Connector</label><select id="conn"></select>
+  <div class="connbar"><button type="button" class="btn ghost" id="connAdd">Add a connector…</button><button type="button" class="btn ghost" id="connDel" style="display:none">Remove this one</button></div>
   <div class="reach mono" id="reach"></div>
   <label>Model</label><select id="model"></select>
   <label>Solver</label><select id="solver"></select>
@@ -219,6 +224,17 @@ select, input { width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px
   the access token: share it only with devices you trust. Other devices are refused.</p>
   <div id="netlinks" class="mono" style="word-break:break-all;font-size:12px"></div>
   <div class="row-end"><button class="btn primary" id="netclose">Close</button></div>
+</dialog>
+<dialog id="conndlg">
+  <h2>Add a connector</h2>
+  <p class="reach">A connector file (YAML or JSON) tells Kestrel how to play a platform: where it connects, how it reads the
+  table and how it answers. Kestrel checks it before saving it among your connectors. API keys stay in <span class="mono">KESTREL_*</span>
+  environment variables, never in the file. Files copied into the connectors folder by hand are picked up too, without a restart.</p>
+  <label>Open a file</label><input type="file" id="connFile" accept=".yaml,.yml,.json">
+  <label>Or paste it</label><textarea id="connText" spellcheck="false" wrap="off" placeholder="name: my-platform&#10;codec: structured&#10;transport: …"></textarea>
+  <label class="reach" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="connReplace" style="width:auto"> Replace one I added with the same name</label>
+  <div class="err" id="connErr"></div>
+  <div class="row-end"><button class="btn ghost" id="connCancel">Cancel</button><button class="btn primary" id="connSave">Add</button></div>
 </dialog>
 <div class="toast" id="toast"></div>
 
@@ -564,9 +580,30 @@ $("#view").onclick = e => { if (e.target.dataset.v) setView(e.target.dataset.v);
 let connectors = [], engines = { models: [], solvers: [] };
 async function openNew() {
   [connectors, engines] = await Promise.all([api("/v1/connectors").then(r => r.connectors), api("/v1/engines")]);
-  $("#conn").innerHTML = connectors.map(c => `<option>${esc(c.name)}</option>`).join("");
-  showReach(); $("#dlg").showModal();
+  fillConnectors(); $("#dlg").showModal();
 }
+function fillConnectors(pick) {
+  $("#conn").innerHTML = connectors.map(c => `<option${c.mine ? ' data-mine="1"' : ""}>${esc(c.name)}</option>`).join("");
+  if (pick) $("#conn").value = pick;
+  showReach();
+}
+async function reloadConnectors(pick) { connectors = (await api("/v1/connectors")).connectors; fillConnectors(pick); }
+$("#connAdd").onclick = () => { $("#connErr").textContent = ""; $("#connText").value = ""; $("#connFile").value = ""; $("#connReplace").checked = false; $("#conndlg").showModal(); };
+$("#connCancel").onclick = () => $("#conndlg").close();
+$("#connFile").onchange = async e => { const f = e.target.files[0]; if (f) $("#connText").value = await f.text(); };
+$("#connSave").onclick = async () => {
+  const text = $("#connText").value; if (!text.trim()) { $("#connErr").textContent = "Open a file or paste one first."; return; }
+  const r = await api("/v1/connectors", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, replace: $("#connReplace").checked }) });
+  if (r.error) { $("#connErr").textContent = r.error; return; }
+  $("#conndlg").close(); await reloadConnectors(r.added);
+  toast(`Added ${r.added}${r.env?.length ? " · set " + r.env.join(", ") : ""}`);
+};
+$("#connDel").onclick = async () => {
+  const name = $("#conn").value; if (!confirm(`Remove the connector ${name}? Its file is deleted; sessions already played are kept.`)) return;
+  const r = await api(`/v1/connectors/${encodeURIComponent(name)}`, { method: "DELETE" });
+  if (r.error) return toast(r.error);
+  await reloadConnectors(); toast(`Removed ${name}`);
+};
 function fillEngines() {
   const c = connectors.find(x => x.name === $("#conn").value); if (!c) return;
   const fits = engines.models.filter(m => m.players === c.players);
@@ -632,7 +669,8 @@ $("#pplayers").onchange = () => { if ($("#pwho").value === "match") drawLineup()
 $("#lineupMix").onclick = () => lineupDefault(lineup.includes("you"));
 $("#lineupMe").onclick = () => { if (!lineup.includes("you")) { lineup[0] = "you"; drawLineup(); } };
 function showReach() {
-  const c = connectors.find(x => x.name === $("#conn").value); if (!c) return;
+  const c = connectors.find(x => x.name === $("#conn").value);
+  $("#connDel").style.display = c?.mine ? "" : "none"; if (!c) { $("#reach").innerHTML = ""; return; }
   $("#reach").innerHTML = `talks to ${esc(c.hosts.join(", "))}${c.env.length ? "<br>reads " + esc(c.env.join(", ")) : ""}`;
   fillEngines();
 }
