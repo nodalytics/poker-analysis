@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Probe a local kestreld for the server hardening checks: malformed input is a 400 (not a 500), and the shutdown route
 # refuses a request that came through a public host name, even from this computer (a reverse proxy on the same machine).
+# Adding and removing connectors: this computer only, checked, never a shipped name, and seen at once.
 # Starts its own server on a free port with a scratch config, sessions folder and no database, and stops it by its PID.
 #   kestrel/tools/server_check.sh path/to/kestreld          (exits 1 on a failure)
 set -u
 KD=${1:?usage: server_check.sh KESTRELD}
 T=$(mktemp -d)
 PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
-"$KD" serve --port "$PORT" --lan on --public-host kestrel.test --config "$T/cfg" --out "$T/out" --db off \
+XDG_CONFIG_HOME="$T/xdg" "$KD" serve --port "$PORT" --lan on --public-host kestrel.test --config "$T/cfg" --out "$T/out" --db off \
     --ws-port 0 --tcp-port 0 --pack "$T/nopack" > "$T/server.log" 2>&1 &
 PID=$!
 cleanup() {
@@ -51,6 +52,26 @@ expect 403 "public host, wrong token" -H 'Host: kestrel.test' -H 'X-Kestrel-Toke
 expect 200 "public host, the token" -H 'Host: kestrel.test' -H "X-Kestrel-Token: $TOKEN" "$B/v1/health"
 expect 403 "POST /v1/admin/shutdown through the public host (a proxy on this computer)" "${J[@]}" \
     -H 'Host: kestrel.test' -H "X-Kestrel-Token: $TOKEN" -X POST -d '{}' "$B/v1/admin/shutdown"
+C='name: probe-conn\ncodec: structured\ntransport: {base_url: \"http://127.0.0.1:9/\"}\nroutes: {s: {path: /a}}\nflow: {start: s, act: s}\nfields: {}\n'
+expect 400 'POST /v1/connectors {"text":5}' "${J[@]}" -d '{"text":5}' "$B/v1/connectors"
+expect 400 "POST /v1/connectors, no routes" "${J[@]}" -d '{"text":"name: x\ncodec: structured\n"}' "$B/v1/connectors"
+expect 403 "POST /v1/connectors through the public host, with the token" "${J[@]}" -H 'Host: kestrel.test' \
+    -H "X-Kestrel-Token: $TOKEN" -d "{\"text\":\"$C\"}" "$B/v1/connectors"
+expect 403 "POST /v1/connectors from another site" "${J[@]}" -H "Origin: http://evil.test" -d "{\"text\":\"$C\"}" "$B/v1/connectors"
+expect 200 "POST /v1/connectors (add)" "${J[@]}" -d "{\"text\":\"$C\"}" "$B/v1/connectors"
+expect 400 "POST /v1/connectors, the same name again" "${J[@]}" -d "{\"text\":\"$C\"}" "$B/v1/connectors"
+expect 200 "POST /v1/connectors, replace" "${J[@]}" -d "{\"text\":\"$C\",\"replace\":true}" "$B/v1/connectors"
+printf 'name: dropped-conn\ncodec: structured\ntransport: {base_url: "http://127.0.0.1:9/"}\nroutes: {s: {path: /a}}\nflow: {start: s, act: s}\nfields: {}\n' \
+    > "$T/xdg/kestrel/connectors/dropped.yaml"
+expect 200 "POST /v1/connectors/reload" "${J[@]}" -d '{}' "$B/v1/connectors/reload"
+if grep -q '"dropped-conn"' "$T/body" && grep -q '"probe-conn"' "$T/body"; then
+    echo "  ok   a file copied into the folder is listed without a restart"
+else
+    echo "  FAIL the added or copied connector is not listed"
+    fails=$((fails + 1))
+fi
+expect 200 "DELETE /v1/connectors/probe-conn" -X DELETE "$B/v1/connectors/probe-conn"
+expect 404 "DELETE /v1/connectors/probe-conn again" -X DELETE "$B/v1/connectors/probe-conn"
 sleep 0.5  # the shutdown route stops the server 200 ms after replying
 expect 200 "still serving after that" "$B/v1/health"
 expect 200 "POST /v1/admin/shutdown from this computer" "${J[@]}" -X POST -d '{}' "$B/v1/admin/shutdown"

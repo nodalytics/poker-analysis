@@ -26,7 +26,7 @@ it reads, before it runs.
 |---|---|---|
 | `core/` (library) | Card and hand types; the single-table game state (a port of `ninemax_engine.Tables`: menus, legality, the big-blind ante, empty seats, side pots); ICM (`icm.py`); the push/fold charts (`results/ninemax/icm_pushfold*.json`); the 9-max network's features and forward pass (a port of `features()` and `NineNet`); bucket lookup through `bp` (`bp_bucket`); the heads-up blueprint through `bp` | C++20, nlohmann/json, and the 7-card evaluator and hand indexer at the pinned commits the trainer uses |
 | `engines` | One interface, `decide(state) -> action distribution`. The router picks by game: 9-max tournament at 25bb or less goes to the tournament network (`models/ninemax/nm17`), or push/fold at 10bb or less; deep heads-up cash goes to the heads-up blueprint pack, which played Slumbot level or slightly ahead: +12.4 bb/100 [−16, +41], and +30.9 [−10, +72] with the defence floor, 5,000 hands each, luck-adjusted (`research/docs/2026-11-08-blueprint-speed-accuracy.md`) | core |
-| `api/` | Kestrel's own **local API** (REST, WebSocket, TCP, MCP; see below), bound to `127.0.0.1`: `POST /v1/decide`, `GET /v1/health`, `GET/POST /v1/connectors`, `POST /v1/sessions` (start), `GET /v1/sessions/{id}` (progress, bb/100 with an interval), `DELETE /v1/sessions/{id}` (stop) | cpp-httplib, IXWebSocket, standalone asio, nlohmann/json |
+| `api/` | Kestrel's own **local API** (REST, WebSocket, TCP, MCP; see below), bound to `127.0.0.1`: `POST /v1/decide`, `GET /v1/health`, `GET /v1/connectors`, `POST /v1/connectors` (add), `DELETE /v1/connectors/{name}`, `POST /v1/connectors/reload`, `POST /v1/sessions` (start), `GET /v1/sessions/{id}` (progress, bb/100 with an interval), `DELETE /v1/sessions/{id}` (stop) | cpp-httplib, IXWebSocket, standalone asio, nlohmann/json |
 | `connectors/` | The runtime that reads connector files and plays sessions over HTTP, WebSocket or MCP | cpp-httplib (with OpenSSL for https), yaml-cpp |
 | `kestreld` | The headless daemon: the API plus the session runner. **Set and forget** runs here | the above |
 | `Kestrel` (app) | Qt 6 GUI: review, trainer, spot study, hand sync, connector and session panels, and capture-only screenshots. It is a client of the same core | Qt 6 |
@@ -105,6 +105,26 @@ The same boundary applies: an MCP connector is still an API connector, under the
 Any connector a user writes is accepted if it is complete. Load a file (`kestreld check FILE`, `kestreld play FILE`)
 or drop it into the connectors folder (`~/.config/kestrel/connectors`, `kestreld list`). Nothing is assumed about a
 platform: the user lists its routes, the request and response structure of each, and which route plays each step.
+
+**Adding connectors** (2026-12-05). Three ways, all to the same folder, and all played at once without a restart:
+Kestrel reads its connector folders on every request (the list, the start of a session), so there is nothing to reload.
+
+- `kestreld connectors add FILE [--replace]`, `kestreld connectors remove NAME`, `kestreld connectors list`;
+- the web app: New table, then *Add a connector…* (open a file or paste it) and *Remove this one* for those you added;
+- copying the file into the folder by hand.
+
+Adding checks the file exactly as loading does, and refuses a name that one of Kestrel's own connectors uses (those
+come with Kestrel and cannot be removed) or one already added, unless replaced; it is written to a temporary file and
+renamed, so a half-written connector is never loaded. Over REST: `POST /v1/connectors {"text": "...", "replace":
+false}` and `DELETE /v1/connectors/{name}`; `POST /v1/connectors/reload` returns the list, the folders read and the
+files that did not load, for clients that expect a reload step. Like every POST, these need `Content-Type:
+application/json` (a POST without it is refused with 403 before any route, against cross-site requests). A connector
+decides where Kestrel sends its `KESTREL_*` keys, so adding and removing is allowed from this computer only, not from
+another device even with the access token, unless the server is started with `--connector-edits token`. In the Docker
+image, Kestrel's own connectors are inside the image and yours are kept in the data volume
+(`/data/config/kestrel/connectors`); every request reaches the container from Docker's network rather than from
+127.0.0.1, so adding from the app there needs `--connector-edits token` (or `docker compose cp FILE
+kestrel:/data/config/kestrel/connectors/`).
 
 | Section | What the user writes |
 |---|---|

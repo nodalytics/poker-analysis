@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <functional>
 #include <fstream>
+#include <random>
 #include <stdexcept>
 #include <thread>
 
@@ -121,6 +122,53 @@ ConnectorSpec load_connector(const std::string& path) {
         if (p.find("://") != std::string::npos) c.hosts.push_back(p);
     }
     return c;
+}
+
+ConnectorSpec install_connector(const std::string& text, const std::string& dir, const std::vector<std::string>& taken,
+                                bool replace) {
+    namespace fs = std::filesystem;
+    if (text.size() > 256 * 1024) throw std::runtime_error("a connector file is at most 256 KB");
+    std::error_code ec;
+    fs::create_directories(dir, ec);
+    const fs::path tmp = fs::path(dir) / (".adding-" + std::to_string(std::random_device{}()) + ".yaml.part");
+    {
+        std::ofstream f(tmp, std::ios::binary);
+        if (!(f << text)) throw std::runtime_error("cannot write in " + dir);
+    }
+    ConnectorSpec c;
+    try {
+        c = load_connector(tmp.string());  // YAML reads JSON too
+    } catch (const std::exception& x) {
+        fs::remove(tmp, ec);
+        std::string why = x.what();
+        if (why.rfind(tmp.string(), 0) == 0) why = "the file" + why.substr(tmp.string().size());
+        throw std::runtime_error(why);
+    }
+    auto fail = [&](const std::string& why) {
+        fs::remove(tmp, ec);
+        throw std::runtime_error(why);
+    };
+    if (std::find(taken.begin(), taken.end(), c.name) != taken.end())
+        fail("a connector named " + c.name + " comes with Kestrel or another folder; give yours another name");
+    std::vector<std::string> errs;
+    std::string old;
+    for (auto& x : load_connectors(dir, &errs))
+        if (x.name == c.name && x.path != tmp.string()) old = x.path;
+    if (!old.empty() && !replace) fail("a connector named " + c.name + " is already added (replace it to update it)");
+    const fs::path dest = fs::path(dir) / (c.name + ".yaml");
+    if (!old.empty() && fs::path(old) != dest) fs::remove(old, ec);
+    fs::rename(tmp, dest, ec);
+    if (ec) fail("cannot save " + dest.string() + ": " + ec.message());
+    c.path = dest.string();
+    return c;
+}
+
+bool remove_connector(const std::string& name, const std::string& dir) {
+    bool gone = false;
+    std::error_code ec;
+    for (auto& x : load_connectors(dir))
+        if (x.name == name) gone = std::filesystem::remove(x.path, ec) || gone;
+    return gone;
 }
 
 std::vector<ConnectorSpec> load_connectors(const std::string& dir, std::vector<std::string>* errors) {
