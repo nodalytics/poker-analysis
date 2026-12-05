@@ -1,0 +1,66 @@
+# The multi-table test platform over a WebSocket (testplatform/mtt_ws_platform.py): no polling. After Kestrel joins or
+# moves, the platform plays the bots on and pushes one message: its next turn (the whole table state, the document
+# testplatform-mtt.yaml polls for) or the end of its tournament. Start the platform first:
+#   uv run --with websockets==14.1 --project research python kestrel/testplatform/mtt_ws_platform.py --key test
+# and set KESTREL_TESTWS_KEY=test.
+name: testplatform-mtt-ws
+game: {variant: nlhe, players: 9, format: tournament}   # field_icm: off plays each table as the whole tournament
+codec: structured
+
+transport:
+  websocket: ws://127.0.0.1:8799/
+  headers: {Authorization: "Bearer ${env:KESTREL_TESTWS_KEY}"}
+  rate_limit_per_s: 0          # no limit on this computer
+  reconnect_s: 2
+
+routes:                        # WebSocket routes are message templates
+  join: {message: {type: join, name: kestrel}}
+  act: {message: {type: action, action: "${action}", amount: "${num:amount}", turn_token: "${turn_token}"}}
+
+flow:
+  start: join                  # sent when the socket opens, and to join the next tournament after one finishes
+  act: act
+
+session:
+  vars: {turn_token: /turn_token}
+
+events:
+  type: /type
+  apply:                       # each push carries the whole state: copy its parts into the table document
+    your_turn:
+      set: {/you: /you, /hand: /hand, /payouts: /payouts, /players_left: /players_left, /field: /field,
+            /last_hand: /last_hand, /chips: /chips}
+      turn: true
+    finished:
+      set: {/finished: /finished, /place: /place, /prize: /prize, /chips: /chips}
+    action_ack: {accept: true}
+    action_rejected: {reject: true}   # our move refused: Kestrel checks, then folds
+
+fields:                        # as testplatform-mtt.yaml, read from the pushed document
+  me: /you
+  hand: /hand/id
+  players: {at: /hand/players, items: {id: /name, stack: /start_stack}}   # seat order, chips at the hand's start
+  button: /hand/button
+  sb: /hand/sb
+  bb: /hand/bb
+  ante: /hand/ante             # a big-blind ante
+  to_act: /hand/to_act
+  hole: /hand/hole
+  board: /hand/board
+  actions: {at: /hand/actions, items: {player: /player, street: /street, kind: /type, to: /to}}
+  payouts: /payouts
+  players_left: /players_left
+  field_stacks: /field
+  finished: /finished
+  place: /place
+  prize: /prize
+  chips: /chips
+  error: /code
+  last_hand: /last_hand/id
+  last_actions: {at: /last_hand/actions, items: {player: /player, street: /street, kind: /type}}
+  last_shown: {at: /last_hand/shown, items: {id: /id, cards: /cards}}
+  last_board: /last_hand/board
+
+answer:
+  actions: {fold: fold, check: check, call: call, raise: raise, allin: allin}
+  amount: to                   # the street total after the raise

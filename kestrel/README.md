@@ -92,6 +92,14 @@ kestreld play kestrel/connectors/testplatform-mtt.yaml --model research/models/n
     --tournaments 20 --hands 100000 --out sessions/mtt --pack research/blueprint/pack
 ```
 
+The same tournaments over a WebSocket, with no polling (2026-12-05): the platform pushes Kestrel's next turn, or the end of its tournament, after every move.
+
+```
+uv run --with websockets==14.1 --project research python kestrel/testplatform/mtt_ws_platform.py --key test &   # 127.0.0.1:8799
+KESTREL_TESTWS_KEY=test kestreld play kestrel/connectors/testplatform-mtt-ws.yaml --model research/models/ninemax/nm51 \
+    --tournaments 20 --hands 100000 --out sessions/mtt-ws --pack research/blueprint/pack
+```
+
 Each decision in the session log records `field_players`, the field it was played over. Without the field's fields, or with `game: {field_icm: off}` in the connector, a tournament is played as a single table, as before. Measured against that on the test platform with nm51, field ICM was not better: −0.016 [−0.031, −0.000] of the prize pool a tournament with 45 players paying 9, +0.011 [−0.007, +0.028] with 90 paying 14. It cashes less often and finishes high more often (it plays for chips, where the single-table view plays every table as a final table), which against these rule bots evens out. Against a field of nm51 networks it did worse, −0.0068 [−0.0157, +0.0021] (`docs/design.md`, Connector files).
 
 Other connectors: `pokerpi.yaml` (a self-hosted bot tournament server, long polling), `testplatform-ws.yaml` (the test platform over a WebSocket, speaking Open Poker's protocol: `uv run --with websockets==14.1 python kestrel/testplatform/ws_platform.py`) and `openpoker.yaml` (a draft until the account exists). The connector format is in [`docs/design.md`](docs/design.md#connector-files).
@@ -201,7 +209,7 @@ The data it reads (the network `models/ninemax/nm17/net.bin` and the heads-up pa
 |---|---|
 | `core/` | game state (port of `ninemax_engine.Tables`), ICM, network features and forward pass, heads-up blueprint and buckets |
 | `connectors/` | connector files, the codecs (`acpc` heads-up, `structured` tables), the session runners, the server and the JSON-RPC gateway |
-| `testplatform/` | PokerKit tournament platforms for testing table connectors: one 9-max table (`ninemax_platform.py`), several tables with the field reported (`mtt_platform.py`), and the WebSocket one (`ws_platform.py`) |
+| `testplatform/` | PokerKit tournament platforms for testing table connectors: one 9-max table (`ninemax_platform.py`), several tables with the field reported (`mtt_platform.py`, and over a WebSocket `mtt_ws_platform.py`), and the WebSocket one (`ws_platform.py`) |
 | `docs/design.md` | the design |
 | `assets/` | the logo: `logo.svg` (app icon), `logo-mark.svg` (the bird), `logo-animated.svg` (hovering, for busy states) |
 | `connectors/*.yaml` | connector files; `slumbot.yaml` is the worked example |
