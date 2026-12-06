@@ -72,6 +72,7 @@ To train your own, export it and install it (in a package or as a folder), see [
 |---|---|---|
 | `nm51` | 9-max tournaments, 10-25bb, ICM | the default (2026-11-29): nm25 trained further against calling stations, bluffers, jammers and odd raise sizes; beats nm25 against each of them and is level with it head to head |
 | `nm51-pro` | 9-max tournaments, 10-25bb, ICM | an option that plays a poker pro's preflop way (2026-12-06): nm51 trained on his six corrections, and Kestrel enforces them (`play_rules: pro`, below). About 0.65 bb/100 behind nm51 against human-like players; released over a failed gate, since the gate's bands check the very spots his rules change |
+| `nm25-pro` | 9-max tournaments, 10-25bb, ICM | a pro model: nm25 trained on the pro's preflop corrections (2026-12-06); passed the pro family's gate (rules followed 90-99.9% by the network alone, level with nm51-pro) |
 | `nm46` | 9-max tournaments, 10-25bb, ICM | an option for aggressive tables (2026-11-29): nm25 trained further against two maniacs and a stronger exploiter; about level with nm25 and nm51 head to head (−0.14 and −0.3 bb/100, neither clear of zero) |
 | `nm25` | 9-max tournaments, 10-25bb, ICM | the previous default |
 | `nm17` | 9-max tournaments | an earlier champion |
@@ -171,7 +172,7 @@ into Kestrel, so there is nothing to install.
 
 ## Docker (the lab)
 
-`kestrel/Dockerfile` builds the server with nm51, nm51-pro, nm46, nm25, nm17, nm30 and nm37 and the web app; CI (`kestrel-docker.yml`)
+`kestrel/Dockerfile` builds the server with nm51, nm51-pro, nm25-pro, nm46, nm25, nm17, nm30 and nm37 and the web app; CI (`kestrel-docker.yml`)
 self-tests every image (nm17, nm30's bounties, nm37's cash) and pushes it to `ghcr.io/nodalytics/kestrel`.
 `kestrel/docker/compose.yml` runs it beside the test platform for unattended bot sessions:
 
