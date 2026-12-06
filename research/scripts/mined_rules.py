@@ -3,7 +3,8 @@
 A rule is a dict: {"id", "when": [[descriptor, op, value], ...], "do": move, "mode": "only" | "never", ...provenance}.
 "when" is a conjunction over the decision's descriptors (FEATURES, computed by describe); op is "<=", ">" or "==".
 "only" plays the move whenever it is legal; "never" removes it and spreads its probability over the other moves in
-proportion. Moves are classes (MOVES), mapped onto each menu's slots by slots().
+proportion; "mix" (with "w") moves a share w of the probability onto the move (a planted leak for rule_mine.py's
+positive control). Moves are classes (MOVES), mapped onto each menu's slots by slots().
 
 A policy plays by mined rules when its `rules` tuple holds them (pro_rules.apply hands the dicts here), so seqtest,
 ninemax_selfplay.duplicate, pro_league.py, pipeline_opponents.py and training (--play-rules) all take them;
@@ -125,10 +126,11 @@ def apply(rules, holes, T, g, i, probs, legal, st=None):
         ok = m & (s >= 0)
         if not ok.any():
             continue
-        if r["mode"] == "only":
+        if r["mode"] in ("only", "mix"):
             one = torch.zeros_like(probs[ok])
             one.scatter_(1, s[ok][:, None], 1.0)
-            probs[ok] = one
+            w = 1.0 if r["mode"] == "only" else float(r["w"])
+            probs[ok] = (1 - w) * probs[ok] + w * one
         else:
             p = probs[ok].scatter(1, s[ok][:, None], 0.0)
             tot = p.sum(1, keepdim=True)

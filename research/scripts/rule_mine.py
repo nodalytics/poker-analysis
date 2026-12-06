@@ -79,8 +79,14 @@ def field(net, human):
 def collect(a, dev):
     dealer, menu, B = setup(a, dev)
     net, _ = load(a.run, B, dev)
-    net.rules, net.purify, net.explore, net.mine = spec(a.rules), a.purify, a.explore, []
-    opps = field(net, a.human)
+    net.rules, net.purify = spec(a.rules), a.purify
+    opps = field(net, a.human)  # the field's copies are the model as it is
+    if a.plant:  # a positive control: the model with a known leak (mixing rules, mined_rules "mix"), to show what the
+        # miner finds and at what size; the field keeps the clean model (Style pushes were no control: the network's
+        # moves are so peaked that a 1.5 logit push moved the preflop fold rate from 0.818 to 0.803, 2026-12-06)
+        net = copy.copy(net)
+        net.rules = net.rules + spec(a.plant)
+    net.explore, net.mine = a.explore, []
     names = list(opps)
     P = dealer.P
     cols = {k: [] for k in ("x", "p", "took", "v", "G", "hand", "opp")}
@@ -119,7 +125,7 @@ def collect(a, dev):
     out["hand_opp"] = torch.cat(hand_opp)
     out["meta"] = {"run": a.run, "rules": a.rules, "purify": a.purify, "explore": a.explore, "hands": a.hands,
                    "seats": a.seats, "opponents": names, "features": list(mined_rules.FEATURES),
-                   "moves": list(mined_rules.MOVES), "seed": a.seed}  # fmt: skip
+                   "moves": list(mined_rules.MOVES), "seed": a.seed, "plant": a.plant}  # fmt: skip
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
     torch.save(out, a.out)
     print(f"saved {len(out['G'])} decisions from {done} hands", flush=True)
@@ -309,6 +315,7 @@ def main():
     c.add_argument("out")
     c.add_argument("--hands", type=int, default=2_000_000)
     c.add_argument("--batch", type=int, default=20000)
+    c.add_argument("--plant", default="", help="positive control: a JSON file of leak rules (mode mix) for the model")
     c.add_argument("--seats", type=int, default=3, help="the model's seats per table; the field holds the rest")
     # exploration also randomises the later decisions of the hand, so it prices every move against a worse
     # continuation than the model plays and favours ending hands early (a 5% share made "fold every weak hand
