@@ -512,7 +512,7 @@ Three comparisons, 20,000 deals, purify 0.05 on both sides:
 Kestrel 0.5.8 ships it as an option, not the default (the user's choice, 2026-12-06), with the pro's rule set in
 C++ (`play_rules.hpp`, `net.json` `"play_rules": "pro"`). The C++ rules match `pro_rules.py` on every decision of the
 self-test (nm51 under PRO: 13,127 preflop decisions, 713 changed by a rule, worst difference 8e-5). It failed the
-release gate and was packaged over it (`results/models/nmpro1_gate.json`, `sense.json`): push/fold 0.836 (needs
+release gate and was packaged over it (`results/models/nm51pro_gate.json`, `sense.json`; the run was `blueprint/nmpro1`, renamed `nm51pro` on 2026-12-06): push/fold 0.836 (needs
 0.85) and 7/16 poker-sense bands; the failing bands are his rules (button opens 98%, big blind defends 99.6%, small
 blind opens 89%). 1-vs-8 against nm51 (the network alone) −1.5 [−2.1, −0.9], inside the −1 limit.
 

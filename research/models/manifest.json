@@ -207,13 +207,13 @@
    "family": "pro",
    "hands_trained": 5826396160,
    "minutes_trained": 120.0,
-   "note": "an option, 2026-12-06: nm51 trained on the pro's six preflop corrections (pro_model_data.py), played with his rule set (net.json play_rules pro); released over a failed gate, whose bands are the spots his rules change (results/models/nmpro1_gate.json)",
+   "note": "an option, 2026-12-06: nm51 trained on the pro's six preflop corrections (pro_model_data.py), played with his rule set (net.json play_rules pro); released over a failed gate, whose bands are the spots his rules change (results/models/nm51pro_gate.json)",
    "path": "ninemax/nm51-pro/avg_fp16.pt",
    "sha256": {
     "avg_fp16.pt": "0644359de2ca45935fd961a31af85d1efb30cc58b76fc5cd963cb7568f916392",
     "config.json": "60eee58379f104a1dfeaa60554a94d4561005eb32ee3c44940b042e509319f54"
    },
-   "source": "blueprint/nmpro1"
+   "source": "blueprint/nm51pro"
   }
  },
  "releases": {

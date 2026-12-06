@@ -249,8 +249,8 @@ const sgn = (v, d = 0) => v === null || v === undefined ? "–" : (v >= 0 ? "+" 
 async function refreshInfo() {
   try {
     const info = await get("/api/info");
-    // the pro model family (2026-12-06): runs named nm<base>pro (nmpro1 is nm51-pro) get their own section, first
-    const proName = (n) => n === "nmpro1" ? "nm51-pro" : n.replace(/^(nm\d+)pro$/, "$1-pro");
+    // the pro model family (2026-12-06): runs named nm<base>pro (nm51pro is nm51-pro) get their own section, first
+    const proName = (n) => n.replace(/^(nm\d+)pro$/, "$1-pro");
     const isPro = (n) => /pro/.test(n);
     const row = ([n, r]) => `<tr>
       <td><span class="dot ${r.status}"></span><b>${n}</b>${isPro(n) ? ` <span class="muted">${proName(n)}</span>` : ""}</td><td class="wrap">${r.mode}</td><td class="wrap">${r.recipe}</td>

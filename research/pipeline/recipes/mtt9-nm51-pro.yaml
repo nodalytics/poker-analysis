@@ -7,7 +7,7 @@
 # (results/pro_model/): level against the rule bots, about -0.65 bb/100 on average against eight human-like
 # players (three of eight significantly worse, none better), and his three-way fold, like nm51's, costs about
 # 98 bb/100 against a table of calling stations. Shipped for the pro's way of playing, not for strength, and over a
-# failed gate (results/models/nmpro1_gate.json): his rules are what the gate's bands check against. Push/fold agreement
+# failed gate (results/models/nm51pro_gate.json; run blueprint/nmpro1, renamed nm51pro): his rules are what the gate's bands check against. Push/fold agreement
 # 0.836 (needs 0.85: he calls instead of shoving from the big blind); 7/16 poker-sense bands (button opens 98%, big
 # blind defends 99.6%, small blind opens 89%); 1-vs-8 against nm51 -1.5 [-2.1, -0.9] bb/100 (passes, limit -1).
 name: mtt9-pro
