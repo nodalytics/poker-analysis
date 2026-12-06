@@ -250,7 +250,7 @@ async function refreshInfo() {
   try {
     const info = await get("/api/info");
     // the pro model family (2026-12-06): runs named nm<base>pro (nm51pro is nm51-pro) get their own section, first
-    const proName = (n) => n.replace(/^(nm\d+)pro$/, "$1-pro");
+    const proName = (n) => n.replace(/^(nm\d+)pro(\d*)$/, "$1-pro$2");  // nm51pro2 is nm51-pro2
     const isPro = (n) => /pro/.test(n);
     const row = ([n, r]) => `<tr>
       <td><span class="dot ${r.status}"></span><b>${n}</b>${isPro(n) ? ` <span class="muted">${proName(n)}</span>` : ""}</td><td class="wrap">${r.mode}</td><td class="wrap">${r.recipe}</td>

@@ -741,6 +741,7 @@ def play(dealer, menu, policies, bk, rk, record=False, dev="cuda", learner=None,
         a = torch.zeros(len(g), dtype=torch.long, device=dev)
         pol_of = assign[g, i]
         own_rows = {}
+        ruled = torch.zeros(len(g), dtype=torch.bool, device=dev)  # rows whose move a play rule changed (--play-rules)
         for k, pol in enumerate(uniq):
             m = pol_of == k
             if not m.any():
@@ -802,10 +803,11 @@ def play(dealer, menu, policies, bk, rk, record=False, dev="cuda", learner=None,
 
                 before = probs
                 probs = pro_rules.apply(rl, pol.holes, T, g[m], i[m], probs, legal_k, pm, st=s[m], pol=pol)
+                ch = (probs - before).abs().sum(1) > 1e-6
+                ruled[m] = ch
                 rec_rules = getattr(pol, "rule_rec", None)
                 if rec_rules is not None and not own[k] and fm is not None:  # the pro's model: the decisions the
                     # rules changed, with the rules' move as the target (pro_model_data.py; the trainer's distill shards)
-                    ch = (probs - before).abs().sum(1) > 1e-6
                     if ch.any():
                         gm, im = g[m][ch], i[m][ch]
                         rec_rules.append({"feat": fm[ch].half(), "bk": mybk[m][ch].short(),
@@ -826,7 +828,7 @@ def play(dealer, menu, policies, bk, rk, record=False, dev="cuda", learner=None,
                 for m, fk, lk_ in own_rows.values():
                     fr[m], lr[m] = fk, lk_
             if keep.any() or not rec_own:
-                rec.append(tuple(x[keep] for x in (g, i, fr, lr, mybk, T.street[g].clone(), s, a, pol_of)))
+                rec.append(tuple(x[keep] for x in (g, i, fr, lr, mybk, T.street[g].clone(), s, a, pol_of, ruled)))
         if not mixed:
             T.step(g, a)
         else:  # each menu's actors step with their own moves (the other tables' actors do not change meanwhile)
@@ -1184,6 +1186,9 @@ def main():
         help="share of tables for a league exploiter, trained "
         "against the network and every pool member; frozen into the pool at each reset",
     )
+    # the pro models (2026-12-06): the network plays by these pro_rules in its own games (e.g. the pro's PRO); the moves
+    # the rules change are played but not learned from
+    ap.add_argument("--play-rules", default="", help="pro_rules the network plays by, comma-separated")
     # expert iteration: pull the policy towards search's improved policy on stored positions (ninemax_distill_data.py)
     ap.add_argument("--distill", help="a folder of distillation shards: every step also learns pi ~ pi_net exp(Q/tau)")
     ap.add_argument("--distill-weight", type=float, default=1.0, help="weight of the distillation cross-entropy")
@@ -1267,6 +1272,8 @@ def main():
         nfeat = n_features(args.players, menu, dev)
         net = NineNet(nfeat, menu.A, buckets, arch=args.arch, players=args.players, belief=args.belief_weight > 0,
                       history=args.history).to(dev)  # fmt: skip
+    if args.play_rules:  # the network (and avg, its snapshots and the population's copies of it) plays by the rules
+        net.rules = tuple(r for r in args.play_rules.split(",") if r)
     magnet, avg = copy.deepcopy(net), copy.deepcopy(net)
     for m in (magnet, avg):
         m.requires_grad_(False)
@@ -1313,6 +1320,9 @@ def main():
     )  # styles and earlier networks: stronger, more varied opponents
     snaps, frozen = [], []
     lexp = copy.deepcopy(avg).requires_grad_(True) if args.league_share > 0 else None
+    for x in (expl, lexp):  # the exploiters hunt the rule-bound network freely: they never play by its rules
+        if x is not None and hasattr(x, "rules"):
+            del x.rules
     opt_l = torch.optim.Adam(lexp.parameters(), lr=args.lr) if lexp is not None else None
     adv_scale_l = 1.0
     score = {}  # PFSP: the network's running result (bb a hand) against each pool member, by id
@@ -1335,7 +1345,7 @@ def main():
     kept = 0.0  # hours of this session already kept as avg_<hours>h.pt
     h_start, adv_scale = hands, 1.0
     while time.time() - t0 < args.minutes * 60 and (args.max_hands is None or hands - h_start < args.max_hands):
-        bk, rk, cd = dealer.deal(args.batch, cards=args.texture)
+        bk, rk, cd = dealer.deal(args.batch, cards=args.texture or bool(args.play_rules))
         # self-play on part of the batch; on the rest, chunks of tables where the net holds some seats and one
         # opponent from the population (rule players, past checkpoints) holds the others. The net learns from its
         # own seats only.
@@ -1373,9 +1383,14 @@ def main():
             assign[rows] = torch.where(split_seats(seated[rows]), opp, assign[rows])
         learner = [net] + ([expl] if expl is not None else []) + ([lexp] if n_l else [])
         learner = learner if len(learner) > 1 else net
+        if args.play_rules:  # this batch's hole cards for every policy that plays by the rules
+            holes = torch.as_tensor(cd[:, : 2 * args.players], device=dev).view(-1, args.players, 2)
+            for x in pols:
+                if not isinstance(x, str) and getattr(x, "rules", None):
+                    x.holes = holes
         u, rec = play(dealer, menu, pols, bk, rk, record=True, dev=dev, learner=learner, assign=assign, ctx=ctx_t,
                       board=board_of(cd, args.players, dev))  # fmt: skip
-        g, i, f, legal, mybk, street, s, a, who = (torch.cat([r[k] for r in rec]) for k in range(9))
+        g, i, f, legal, mybk, street, s, a, who, ruled = (torch.cat([r[k] for r in rec]) for k in range(10))
         with torch.no_grad():  # PFSP: the network's result against each chunk's opponent
             for rows, opp in chunk_opp:
                 mine = (assign[rows] == 0) & seated[rows]  # the net's seats where it plays
@@ -1412,10 +1427,10 @@ def main():
             nn.utils.clip_grad_norm_(expl.parameters(), 1.0)
             opt_x.step()
             nm = who == 0
-            g, i, f, legal, mybk, street, s, a = (x[nm] for x in (g, i, f, legal, mybk, street, s, a))
+            g, i, f, legal, mybk, street, s, a, ruled = (x[nm] for x in (g, i, f, legal, mybk, street, s, a, ruled))
         elif n_l:  # a league exploiter without the main one: the network learns from its own seats only
             nm = who == 0
-            g, i, f, legal, mybk, street, s, a = (x[nm] for x in (g, i, f, legal, mybk, street, s, a))
+            g, i, f, legal, mybk, street, s, a, ruled = (x[nm] for x in (g, i, f, legal, mybk, street, s, a, ruled))
         G = u[g, i] / BB  # big blinds won by the player who acted
         lg, v = net(f, mybk, street, s)
         logp = F.log_softmax(masked(lg, legal), 1)
@@ -1440,6 +1455,7 @@ def main():
             pg = -(q_a * y_a) * live
         else:
             pg = -adv * lp_a
+        pg = pg * (~ruled).float()  # a move a play rule chose is not the network's: no policy gradient through it
         kl_w = args.kl
         if args.kl_start is not None and args.kl_ramp > 0:
             frac = min((time.time() - t0) / (args.kl_ramp * 60), 1.0)
