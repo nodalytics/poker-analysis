@@ -41,6 +41,7 @@ jobs:
           st --model $M/nm37 --nine-max $T/vectors_nm37.json | tee r3; grep -qx PASS r3
           st --model $M/nm51 --nine-max $T/vectors_nm51.json | tee r4; grep -qx PASS r4
           st --model $M/nm51-pro --nine-max $T/vectors_nm51-pro.json | tee r5; grep -qx PASS r5
+          st --model $M/nm46-pro --nine-max $T/vectors_nm46-pro.json | tee r8; grep -qx PASS r8
           st --model $M/nm25-pro --nine-max $T/vectors_nm25-pro.json | tee r6; grep -qx PASS r6
           st --model $M/nm51-pro --nine-max $T/vectors_nm51-pro-mined.json --mined $T/mined_rules_test.json | tee r7; grep -qx PASS r7
       - name: the server starts and answers

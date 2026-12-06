@@ -130,7 +130,7 @@
    "family": "pro",
    "hands_trained": 4179378176,
    "minutes_trained": 120.0,
-   "note": "pro family, 2026-12-06: nm25 trained on the pro's six preflop corrections; passed the pro family's gate (compliance 0.90-0.999, +0.0 [-0.5, +0.6] against nm51-pro; results/models/nm25pro_gate.json). Not bundled: kestreld models install from the release",
+   "note": "pro family, 2026-12-06: nm25 trained on the pro's six preflop corrections; passed the pro family's gate (compliance 0.90-0.999, +0.0 [-0.5, +0.6] against nm51-pro; results/models/nm25pro_gate.json). Bundled in Kestrel 0.5.8",
    "release": "model-nm25-pro-v1",
    "sha256": {
     "avg_fp16.pt": "adddcc840afc448ef66a52d4df22800e5b5c58c47b5a1864619968ae65dc3846",
@@ -188,6 +188,18 @@
     "config.json": "d0518838e410bc92eb6b17c6cf63cd35f3182aa49caa35b31ded502e231ed38a"
    },
    "source": "blueprint/nm46"
+  },
+  "nm46-pro": {
+   "family": "pro",
+   "hands_trained": 5019566080,
+   "minutes_trained": 120.0,
+   "note": "pro family, 2026-12-06: nm46 trained on the pro's six preflop corrections; passed the pro family's gate (compliance 0.889-0.999, -0.1 [-0.7, +0.4] against nm51-pro; results/models/nm46pro_gate.json). Bundled in Kestrel 0.5.8",
+   "release": "model-nm46-pro-v1",
+   "sha256": {
+    "avg_fp16.pt": "1d7ed92c552c81d247f47ce254e6aff92ba9339683a11ea77aff5938fb09fd6d",
+    "config.json": "6d765f0578f20bb6b5a319d931a73011a8415c91d833af42f0ea6fea14d84305"
+   },
+   "source": "blueprint/nm46pro"
   },
   "nm51": {
    "bytes": 4516705,
@@ -247,6 +259,14 @@
    "gates_passed": true,
    "name": "nm25-pro",
    "sha256": "2fb29e41554a5db0bbdb3f275e46923d9d24065f7ff71f931e9130a7b400897d",
+   "version": "1"
+  },
+  "model-nm46-pro-v1": {
+   "asset": "nm46-pro-1.tar.gz",
+   "game": "9max-mtt",
+   "gates_passed": true,
+   "name": "nm46-pro",
+   "sha256": "926dbf13e89ffd7862e5fe7944d1ff17db5726a0e45c0934537fea0ad0add90b",
    "version": "1"
   },
   "model-nm46-v1": {
