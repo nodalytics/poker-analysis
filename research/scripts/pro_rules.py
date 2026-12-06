@@ -8,6 +8,7 @@ match --rules ...) prices it against the network alone.
   set_mine    20bb or more, a pair 55-TT, facing a raise to at most 3bb: call
   bb_no_shove the big blind with 15bb or more facing a raise: call instead of moving all in
   fold_3way   two or more players already in a raised pot before the flop: fold unless premium (JJ+, AK)
+  fold_3way_pro  the same with the pro's own premiums, AA KK QQ AK (2026-12-05; the pro's model, pro_model_data.py)
 
 Cards are rank * 4 + suit (rank 0 is a deuce, 12 an ace); a policy's `holes` [G, P, 2] are the table's hole cards.
 """
@@ -17,7 +18,18 @@ import torch
 from ninemax_engine import BB
 
 FIRED = {}  # rule -> decisions it changed or confirmed (its spot came up), for the match report
-ALL = ("bb_defend", "bb_defend_min", "bb_defend_wide", "mp_open", "btn_steal", "set_mine", "bb_no_shove", "fold_3way")
+ALL = (
+    "bb_defend",
+    "bb_defend_min",
+    "bb_defend_wide",
+    "mp_open",
+    "btn_steal",
+    "set_mine",
+    "bb_no_shove",
+    "fold_3way",
+    "fold_3way_pro",
+)
+PRO = ("bb_defend", "mp_open", "btn_steal", "set_mine", "bb_no_shove", "fold_3way_pro")  # the pro's six, as worded
 
 
 def _hand(holes, g, i):
@@ -137,10 +149,16 @@ def apply(rules, holes, T, g, i, probs, legal, menu, st=None, pol=None):
         m = ~pre & (T.aggressor[g] == t) & (i != t) & (bet > T.contrib[g, i]) & legal[:, 1]
         FIRED["vs_bluffer"] = FIRED.get("vs_bluffer", 0) + int(m.sum())
         probs = _no(probs, m & (st >= pol.call_t), 0, to=1)
-    if "fold_3way" in rules:
-        others_in = (live & (T.contrib[g] == bet[:, None])).sum(1) - (T.contrib[g, i] == bet).long()
-        premium = (pair & (hi >= 9)) | ((hi == 12) & (lo == 11))  # JJ+, AK
-        m = pre & (T.pre_raises[g] >= 1) & (others_in >= 2) & ~premium & legal[:, 0]
-        FIRED["fold_3way"] = FIRED.get("fold_3way", 0) + int(m.sum())
-        probs = _only(probs, m, 0)
+    for name, top in (("fold_3way", 9), ("fold_3way_pro", 10)):  # JJ+ / the pro's QQ+, and AK
+        if name in rules:
+            others_in = (live & (T.contrib[g] == bet[:, None])).sum(1) - (T.contrib[g, i] == bet).long()
+            premium = (pair & (hi >= top)) | ((hi == 12) & (lo == 11))
+            m = pre & (T.pre_raises[g] >= 1) & (others_in >= 2) & ~premium & legal[:, 0]
+            FIRED[name] = FIRED.get(name, 0) + int(m.sum())
+            probs = _only(probs, m, 0)
+    mined = [r for r in rules if isinstance(r, dict)]
+    if mined:  # rules found by rule_mine.py, kept as data (mined_rules.py), after the named ones
+        import mined_rules
+
+        probs = mined_rules.apply(mined, holes, T, g, i, probs, legal, st)
     return probs

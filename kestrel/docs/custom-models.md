@@ -95,7 +95,14 @@ on one GPU.
   - `tourney`, `ante`, `no-open-limp` and `depths`, the game.
 
   `python scripts/ninemax_selfplay.py --help` lists every flag;
-- `gates`: the thresholds the model must pass in step 4.
+- `gates`: the thresholds the model must pass in step 4;
+- `play_rules` (optional): `pro` ships the model with the pro's rule set (Kestrel's README, "The pro's rule set";
+  `pipeline/recipes/mtt9-nm51-pro.yaml`); without it, the standard rules;
+- `mined_rules` (optional): a rule file from research's rule miner (`scripts/rule_mine.py`, `{"rules": [...]}`); its
+  rules ship in `net.json` and Kestrel plays by them after the rule set above (Kestrel's README, "Mined rules");
+- `family` (optional): `pro` for the pro models. A family keeps its own champion (`champions` in
+  `models/manifest.json`, `9max-mtt-pro`) and its own gate: `sense_skip` and `pushfold_skip` leave out the checks
+  its rules decide, and `compliance_min` requires the network to play the rules by itself.
 
 **Start training:**
 

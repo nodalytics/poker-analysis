@@ -255,7 +255,8 @@ void PracticeTournament::play_hand(const std::function<void(const json&)>& emit,
         net.forward(f, bk[i], st, strength(net.info(), st, bk[i][st]), lg, v);
         auto p = net.policy(lg, L);
         if (net.info().feat_tourney) {  // the bots' moves and the advice (play_rules.hpp)
-            apply_play_rules(T, i, hole[i][0], hole[i][1], p);
+            apply_play_rules(T, i, hole[i][0], hole[i][1], p, net.info().pro_rules);
+            apply_mined_rules(T, i, hole[i][0], hole[i][1], strength(net.info(), st, bk[i][st]), net.info().mined, p);
             if (T.aggressor >= 0 && T.aggressor != i && who[T.aggressor] >= 0) {  // an over-shover's all-in, from this table
                 const auto& sh = players_[who[T.aggressor]];
                 apply_shove_read(T, i, strength(net.info(), 0, bk[i][0]), shove_rate(sh.pre_shoves, sh.pre_hands), p);

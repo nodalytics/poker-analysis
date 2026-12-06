@@ -116,6 +116,7 @@ json NMAdvice::to_json() const {
     if (!view.is_null()) j["view"] = view;
     if (searched) j["searched"] = true, j["samples"] = samples, j["ess"] = ess, j["ess_fallback"] = ess_fallback;
     if (shove_read) j["shove_read"] = true;
+    if (mined_rules) j["mined_rules"] = mined_rules;
     if (station_read) j["station_read"] = true;
     if (bluffer_read) j["bluffer_read"] = true;
     if (field_players > 0) j["field_players"] = field_players;
@@ -149,10 +150,15 @@ NMAdvice ninemax_decide(const Net& net, const NMSpot& sp, const SearchConfig* se
     };
     const double scale = double(BB) / sp.bb;
     std::vector<int64_t> stacks(9, 0);
+    std::vector<double> up(9, 0.0);  // what rounding up added to each stack, in Kestrel's chips (under one)
     for (int s = 0; s < 9; ++s)
         // rounded up: with a big blind of more than 100 platform chips, a chip or two beyond a call rounded to the call
         // and the player read as all in ("it is not X's turn" on their next move, 2026-12-02); up, they keep a chip
-        if (who[s] >= 0) stacks[s] = std::max<int64_t>(1, int64_t(std::ceil(sp.players[who[s]].stack * scale - 1e-6)));
+        if (who[s] >= 0) {
+            const double exact = sp.players[who[s]].stack * scale;
+            stacks[s] = std::max<int64_t>(1, int64_t(std::ceil(exact - 1e-6)));
+            up[s] = std::max(0.0, double(stacks[s]) - exact);
+        }
     Rules replay = net.info().rules;
     replay.ante_bb = sp.ante / sp.bb;
     if (sp.ante_each) {  // every player has paid the ante: it leaves the stacks and lies in the pot as dead money
@@ -241,9 +247,11 @@ NMAdvice ninemax_decide(const Net& net, const NMSpot& sp, const SearchConfig* se
             double target = a.add >= 0    ? double(T.contrib[s]) + a.add * scale
                             : a.left >= 0 ? double(T.avail[s]) - a.left * scale
                                           : double(base[s]) + a.to * scale;
-            // all-in when the platform says so, or within half a platform chip of it plus the chip the stack's rounding
-            // up may add
-            int64_t total = a.kind == "allin" || target >= double(T.avail[s]) - 0.5 * scale - 1.0 ? T.avail[s] : std::llround(target);
+            // all-in when the platform says so, or within half a platform chip of it plus what this stack's rounding up
+            // added. Not a whole chip for every stack: at 2.5 of Kestrel's chips a platform chip, a raise leaving 2 of
+            // them read as all in and the next move was refused ("it is not X's turn"; selftest replay, 2026-12-06)
+            const bool allin = a.kind == "allin" || target >= double(T.avail[s]) - 0.5 * scale - up[s] - 1e-6;
+            int64_t total = allin ? T.avail[s] : std::llround(target);
             bool on_menu = total == T.avail[s];
             for (int k = 0; k < T.menu().S; ++k) on_menu = on_menu || (L[2 + k] && std::fabs(t[k] - double(total)) <= 0.5);
             adv.translated += !on_menu;
@@ -310,7 +318,8 @@ NMAdvice ninemax_decide(const Net& net, const NMSpot& sp, const SearchConfig* se
         }
     }
     if (net.info().feat_tourney) {  // measured on tournaments (play_rules.hpp)
-        apply_play_rules(T, me, cards[0], cards[1], p);
+        apply_play_rules(T, me, cards[0], cards[1], p, net.info().pro_rules);
+        adv.mined_rules = apply_mined_rules(T, me, cards[0], cards[1], strength(net.info(), st, bk[st]), net.info().mined, p);
         if (T.aggressor >= 0 && who[T.aggressor] >= 0)
             if (auto it = sp.shove_rates.find(sp.players[who[T.aggressor]].id); it != sp.shove_rates.end())
                 adv.shove_read = apply_shove_read(T, me, strength(net.info(), 0, bk[0]), it->second, p);

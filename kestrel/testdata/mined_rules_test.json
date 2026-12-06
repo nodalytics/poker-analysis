@@ -1,0 +1,192 @@
+{
+ "rules": [
+  {
+   "id": "m-8258b8ac",
+   "when": [
+    [
+     "to_call_bb",
+     ">",
+     5.995
+    ],
+    [
+     "strength",
+     "<=",
+     0.4511
+    ],
+    [
+     "live",
+     "<=",
+     6.5
+    ],
+    [
+     "street",
+     "<=",
+     0.5
+    ]
+   ],
+   "do": "fold",
+   "mode": "only"
+  },
+  {
+   "id": "m-f8564b58",
+   "when": [
+    [
+     "to_call_bb",
+     ">",
+     5.995
+    ],
+    [
+     "strength",
+     "<=",
+     0.4511
+    ],
+    [
+     "pot_bb",
+     "<=",
+     36.855
+    ],
+    [
+     "live",
+     "<=",
+     7.5
+    ]
+   ],
+   "do": "call",
+   "mode": "never"
+  },
+  {
+   "id": "m-9ae99baf",
+   "when": [
+    [
+     "to_call_bb",
+     ">",
+     12.665
+    ],
+    [
+     "pot_bb",
+     ">",
+     36.855
+    ],
+    [
+     "strength",
+     "<=",
+     0.4511
+    ]
+   ],
+   "do": "call",
+   "mode": "never"
+  },
+  {
+   "id": "m-b3b58934",
+   "when": [
+    [
+     "to_call_bb",
+     ">",
+     5.995
+    ],
+    [
+     "live",
+     ">",
+     6.5
+    ],
+    [
+     "strength",
+     "<=",
+     0.4511
+    ],
+    [
+     "to_call_bb",
+     "<=",
+     19.565
+    ]
+   ],
+   "do": "fold",
+   "mode": "only"
+  },
+  {
+   "id": "t-post-never-call",
+   "when": [
+    [
+     "street",
+     ">",
+     1.5
+    ],
+    [
+     "live",
+     "<=",
+     8.5
+    ],
+    [
+     "pot_bb",
+     "<=",
+     5.895
+    ]
+   ],
+   "do": "call",
+   "mode": "never"
+  },
+  {
+   "id": "t-mix-allin",
+   "when": [
+    [
+     "pre_raises",
+     "==",
+     1
+    ],
+    [
+     "strength",
+     ">",
+     0.8
+    ]
+   ],
+   "do": "allin",
+   "mode": "mix",
+   "w": 0.3
+  },
+  {
+   "id": "t-value-max",
+   "when": [
+    [
+     "street",
+     ">",
+     0.5
+    ],
+    [
+     "strength",
+     ">",
+     0.9
+    ],
+    [
+     "facing_allin",
+     "==",
+     0
+    ]
+   ],
+   "do": "raise_max",
+   "mode": "only"
+  },
+  {
+   "id": "t-blind-first",
+   "when": [
+    [
+     "blind",
+     "==",
+     1
+    ],
+    [
+     "odds",
+     "<=",
+     0.3
+    ],
+    [
+     "gap",
+     ">",
+     3
+    ]
+   ],
+   "do": "raise_min",
+   "mode": "never"
+  }
+ ],
+ "note": "test rules for kestrel_selftest --mined: the miner's top four fixes of a planted leak (research/results/rules/power) and four that cover every mode and street; not a model's rules"
+}
