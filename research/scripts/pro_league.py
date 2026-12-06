@@ -23,6 +23,7 @@ import os
 
 import torch
 
+import mined_rules
 import pro_rules
 from ninemax_engine import BB, Menu, run_dealer
 from ninemax_eval import load
@@ -65,7 +66,7 @@ def main():
     ap.add_argument("runs", nargs="+")
     ap.add_argument("--hands", type=int, default=20000, help="deals per match (each played in nine seatings)")
     ap.add_argument("--modes", default="mixed,pairs")
-    ap.add_argument("--rules", default=",".join(pro_rules.PRO), help="every model's play rules ('' for none)")
+    ap.add_argument("--rules", default=",".join(pro_rules.PRO), help="every model's rules: names, mined-rule files")
     ap.add_argument("--purify", type=float, default=0.05)
     ap.add_argument("--seed", type=int, default=11)
     ap.add_argument("--out")
@@ -76,7 +77,7 @@ def main():
     nets = {}
     for r in a.runs:
         net, hands = load(r, dealer.B, dev)  # every run is the same game (checked by the caller); the last sets it
-        net.rules = tuple(x for x in a.rules.split(",") if x)
+        net.rules = mined_rules.parse(a.rules)  # names, and JSON files of mined rules
         net.purify = a.purify
         nets[name_of(r)] = net
         print(f"{r}: {hands / 1e9:.2f} B hands", flush=True)

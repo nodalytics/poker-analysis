@@ -746,7 +746,7 @@ def play(dealer, menu, policies, bk, rk, record=False, dev="cuda", learner=None,
             m = pol_of == k
             if not m.any():
                 continue
-            pm, fm = pmenus[k], None
+            pm, fm, vv = pmenus[k], None, None
             feat_k, legal_k = features(T, g[m], i[m], pm, sizehead=sheads[k]) if own[k] else (feat[m], legal[m])
             if own[k] and rec_own and k in lk:
                 own_rows[k] = (m, feat_k, legal_k)
@@ -776,7 +776,7 @@ def play(dealer, menu, policies, bk, rk, record=False, dev="cuda", learner=None,
                         fm = torch.cat([fm[:, : cut - width], fm[:, cut:]], 1)
                     cut -= width
                 with torch.no_grad():
-                    lg, _ = pol(fm, mybk[m], T.street[g][m], s[m])
+                    lg, vv = pol(fm, mybk[m], T.street[g][m], s[m])
                 probs = F.softmax(masked(lg, legal_k), 1)
             rule = getattr(pol, "early_shove_bb", 0) if not isinstance(pol, str) else 0
             if rule:  # this player follows the early-shove rule (a hero-only test of it)
@@ -814,7 +814,20 @@ def play(dealer, menu, policies, bk, rk, record=False, dev="cuda", learner=None,
                                           "street": T.street[gm].byte(), "strength": s[m][ch].half(),
                                           "legal": legal_k[ch], "q": torch.zeros_like(probs[ch]),
                                           "pnet": probs[ch].half(), "moved": (probs - before)[ch].abs().sum(1) / 2})  # fmt: skip
+            ex = getattr(pol, "explore", 0) if not isinstance(pol, str) else 0
+            if ex:  # rule mining: a share of uniform play over the legal moves, so every move gets tried
+                probs = (1 - ex) * probs + ex * legal_k.float() / legal_k.sum(1, keepdim=True)
             a[m] = torch.multinomial(probs, 1).squeeze(1)
+            mine = getattr(pol, "mine", None) if not isinstance(pol, str) else None
+            if mine is not None:  # rule mining (rule_mine.py): each decision as the rules see it, with the
+                # probabilities actually played, the move and the network's value estimate
+                import mined_rules
+
+                sl = mined_rules.slots(legal_k)
+                pc = probs.gather(1, sl.clamp(min=0)).masked_fill(sl < 0, 0)
+                mine.append({"g": g[m], "i": i[m], "x": mined_rules.describe(T, g[m], i[m], pol.holes, s[m]),
+                             "p": pc, "took": (sl == a[m][:, None]) & (sl >= 0),
+                             "v": vv.float() if vv is not None else torch.zeros_like(pc[:, 0])})  # fmt: skip
         if record:
             keep = torch.ones_like(i, dtype=torch.bool) if learner is None else torch.isin(pol_of, lids)
             fr, lr = feat, legal
@@ -1188,7 +1201,7 @@ def main():
     )
     # the pro models (2026-12-06): the network plays by these pro_rules in its own games (e.g. the pro's PRO); the moves
     # the rules change are played but not learned from
-    ap.add_argument("--play-rules", default="", help="pro_rules the network plays by, comma-separated")
+    ap.add_argument("--play-rules", default="", help="pro_rules names and mined-rule JSON files, comma-separated")
     # expert iteration: pull the policy towards search's improved policy on stored positions (ninemax_distill_data.py)
     ap.add_argument("--distill", help="a folder of distillation shards: every step also learns pi ~ pi_net exp(Q/tau)")
     ap.add_argument("--distill-weight", type=float, default=1.0, help="weight of the distillation cross-entropy")
@@ -1273,7 +1286,9 @@ def main():
         net = NineNet(nfeat, menu.A, buckets, arch=args.arch, players=args.players, belief=args.belief_weight > 0,
                       history=args.history).to(dev)  # fmt: skip
     if args.play_rules:  # the network (and avg, its snapshots and the population's copies of it) plays by the rules
-        net.rules = tuple(r for r in args.play_rules.split(",") if r)
+        import mined_rules
+
+        net.rules = mined_rules.parse(args.play_rules)  # names, and JSON files of mined rules
     magnet, avg = copy.deepcopy(net), copy.deepcopy(net)
     for m in (magnet, avg):
         m.requires_grad_(False)

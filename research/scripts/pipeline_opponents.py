@@ -105,7 +105,9 @@ def main():
     net, _ = load(a.run, B, dev)  # last: the game played is the run's
     for pol, rules, pur in ((net, a.run_rules, a.run_purify), (base, a.base_rules, a.base_purify)):
         if rules:  # play() reads the rules and the purify floor off the policy object (as seqtest.match)
-            pol.rules = tuple(r for r in rules.split(",") if r)
+            import mined_rules
+
+            pol.rules = mined_rules.parse(rules)  # names, and JSON files of mined rules
         if pur:
             pol.purify = pur
     out, seed0 = {}, dealer.seed

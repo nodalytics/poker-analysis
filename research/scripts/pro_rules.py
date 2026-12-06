@@ -156,4 +156,9 @@ def apply(rules, holes, T, g, i, probs, legal, menu, st=None, pol=None):
             m = pre & (T.pre_raises[g] >= 1) & (others_in >= 2) & ~premium & legal[:, 0]
             FIRED[name] = FIRED.get(name, 0) + int(m.sum())
             probs = _only(probs, m, 0)
+    mined = [r for r in rules if isinstance(r, dict)]
+    if mined:  # rules found by rule_mine.py, kept as data (mined_rules.py), after the named ones
+        import mined_rules
+
+        probs = mined_rules.apply(mined, holes, T, g, i, probs, legal, st)
     return probs
