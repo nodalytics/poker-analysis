@@ -164,6 +164,18 @@
    "source": "blueprint/nm4",
    "vs_tag_bb100": 195.4
   },
+  "nm46": {
+   "bytes": 4516705,
+   "hands_trained": 4690804736,
+   "minutes_trained": 360.0,
+   "note": "optional 9-max MTT model (not the default): nm25 trained further against a more aggressive pool (two maniacs, more exploiter time); passed nm45's checks, -0.14 bb/100 against nm25 over 200,000 deals; gate passed against nm51 (-0.3 [-0.8, +0.2]) (results/models/nm46_gate.json)",
+   "path": "ninemax/nm46/avg_fp16.pt",
+   "sha256": {
+    "avg_fp16.pt": "97976d1c9a0cb2ddc07ee93cefc434443853474a2cc84ea258c9ceb81327ed84",
+    "config.json": "d0518838e410bc92eb6b17c6cf63cd35f3182aa49caa35b31ded502e231ed38a"
+   },
+   "source": "blueprint/nm46"
+  },
   "nm51": {
    "bytes": 4516705,
    "hands_trained": 5529337856,
@@ -177,17 +189,17 @@
    "source": "blueprint/nm51",
    "vs_tag_bb100": 31.2
   },
-  "nm46": {
+  "nm51-pro": {
    "bytes": 4516705,
-   "hands_trained": 4690804736,
-   "minutes_trained": 360.0,
-   "note": "optional 9-max MTT model (not the default): nm25 trained further against a more aggressive pool (two maniacs, more exploiter time); passed nm45's checks, -0.14 bb/100 against nm25 over 200,000 deals; gate passed against nm51 (-0.3 [-0.8, +0.2]) (results/models/nm46_gate.json)",
-   "path": "ninemax/nm46/avg_fp16.pt",
+   "hands_trained": 5826396160,
+   "minutes_trained": 120.0,
+   "note": "an option, 2026-12-06: nm51 trained on the pro's six preflop corrections (pro_model_data.py), played with his rule set (net.json play_rules pro); released over a failed gate, whose bands are the spots his rules change (results/models/nmpro1_gate.json)",
+   "path": "ninemax/nm51-pro/avg_fp16.pt",
    "sha256": {
-    "avg_fp16.pt": "97976d1c9a0cb2ddc07ee93cefc434443853474a2cc84ea258c9ceb81327ed84",
-    "config.json": "d0518838e410bc92eb6b17c6cf63cd35f3182aa49caa35b31ded502e231ed38a"
+    "avg_fp16.pt": "0644359de2ca45935fd961a31af85d1efb30cc58b76fc5cd963cb7568f916392",
+    "config.json": "60eee58379f104a1dfeaa60554a94d4561005eb32ee3c44940b042e509319f54"
    },
-   "source": "blueprint/nm46"
+   "source": "blueprint/nmpro1"
   }
  },
  "releases": {
@@ -221,6 +233,14 @@
    "gates_passed": true,
    "name": "nm46",
    "sha256": "1a4d65e84e6e3b45fa07830a4af7be82d370dcb84278a58abe569ca4ddfd3282",
+   "version": "1"
+  },
+  "model-nm51-pro-v1": {
+   "asset": "nm51-pro-1.tar.gz",
+   "game": "9max-mtt",
+   "gates_passed": false,
+   "name": "nm51-pro",
+   "sha256": "e3dc8dbf324a1c558f75b22939d0990227bb21d0c93658d9be9ac9db0e079e07",
    "version": "1"
   }
  }

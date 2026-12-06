@@ -94,11 +94,20 @@ def main():
     ap.add_argument("--style-seed", type=int, default=2026)
     ap.add_argument("--no-rules", action="store_true", help="only the styles, not --against")
     ap.add_argument("--human", default="", help="also the human-fitted styles in this file (human_styles.py fit)")
+    ap.add_argument("--run-rules", default="", help="RUN follows these pro_rules (comma-separated; 2026-12-05)")
+    ap.add_argument("--run-purify", type=float, default=0.0, help="RUN never plays a move under this probability")
+    ap.add_argument("--base-rules", default="", help="BASELINE follows these pro_rules")
+    ap.add_argument("--base-purify", type=float, default=0.0)
     a = ap.parse_args()
     dev = "cuda"
     dealer, menu, B = setup(a, dev)
     base, _ = load(a.baseline, B, dev)
     net, _ = load(a.run, B, dev)  # last: the game played is the run's
+    for pol, rules, pur in ((net, a.run_rules, a.run_purify), (base, a.base_rules, a.base_purify)):
+        if rules:  # play() reads the rules and the purify floor off the policy object (as seqtest.match)
+            pol.rules = tuple(r for r in rules.split(",") if r)
+        if pur:
+            pol.purify = pur
     out, seed0 = {}, dealer.seed
     opps = {} if a.no_rules else {r: r for r in a.against.split(",")}
     params = styles(a.styles, a.style_seed) if a.styles else {}

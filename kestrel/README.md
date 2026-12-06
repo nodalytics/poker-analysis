@@ -71,6 +71,7 @@ To train your own, export it and install it (in a package or as a folder), see [
 | Model | Game | Notes |
 |---|---|---|
 | `nm51` | 9-max tournaments, 10-25bb, ICM | the default (2026-11-29): nm25 trained further against calling stations, bluffers, jammers and odd raise sizes; beats nm25 against each of them and is level with it head to head |
+| `nm51-pro` | 9-max tournaments, 10-25bb, ICM | an option that plays a poker pro's preflop way (2026-12-06): nm51 trained on his six corrections, and Kestrel enforces them (`play_rules: pro`, below). About 0.65 bb/100 behind nm51 against human-like players; released over a failed gate, since the gate's bands check the very spots his rules change |
 | `nm46` | 9-max tournaments, 10-25bb, ICM | an option for aggressive tables (2026-11-29): nm25 trained further against two maniacs and a stronger exploiter; about level with nm25 and nm51 head to head (−0.14 and −0.3 bb/100, neither clear of zero) |
 | `nm25` | 9-max tournaments, 10-25bb, ICM | the previous default |
 | `nm17` | 9-max tournaments | an earlier champion |
@@ -78,6 +79,8 @@ To train your own, export it and install it (in a package or as a folder), see [
 | `nm37` | 6-max cash, 50-250bb | **experimental**: a 30-minute exploiter still wins +5.6 bb/100 against it |
 
 Every 9-max model keeps Kestrel's early-shove rule: it never shoves a real stack first in from the first two seats (Rules::early_shove_bb, 15bb).
+
+**The pro's rule set** (2026-12-06): a model whose `net.json` says `"play_rules": "pro"` (nm51-pro; a recipe's `play_rules: pro` puts it there) plays a poker pro's six preflop corrections on top of its network, after dropping moves under 5%: the big blind never folds heads up to one raise of at most 2.5bb; first in from UTG to the hijack, 88+ and AQ+ never fold; folded to the button, it raises to the size nearest 2bb with any two cards; a pair 55-TT with 20bb or more calls a raise of at most 3bb; the big blind with 15bb or more calls instead of moving all in; and in a raised pot two others are already in, it folds unless QQ+ or AK. Other models play the standard rules: the same 5% floor, and that fold with JJ+ or AK. nm51 trained on the pro's corrections follows them 89-99.9% of the time on its own (nm51: 9-94%). Against nm51 with the standard rules it is level against the rule bots and about 0.65 bb/100 behind against eight human-like players; either three-way fold costs about 98 bb/100 at a table of calling stations (`research/results/pro_model/`, `research/results/rules/`). The C++ rules match research's `pro_rules.py` on every decision of the self-test (`selftest_pro`).
 Tournament models also follow two measured rules (2026-12-01, `core/src/play_rules.cpp`): they never play a move their network gives less than 5% (a drawn 1% fold of AQ under the gun was the noise), and before the flop they fold a raised pot two or more others are already in unless they hold JJ+ or AK. Together +0.83 bb/100 against the network alone; five other preflop rules were measured and not added (research/docs/2026-11-23-review-and-plan.md, "The pro's corrections").
 
 **Reading over-shovers** (2026-12-01): Kestrel counts how often each player moves all in before the flop (the opponent book for bot sessions, and every seat of a practice table, for the whole table). A player whose rate reads 25% or more after at least 15 hands (shrunk towards the normal 7.5% as if seen 30 hands) has their all-in called with pre-flop equity of 0.55 or better against a random hand (0.50 from a 75% rate), and folded otherwise. Against a player who shoves every hand, nm51 takes 79 bb/100 as it is and 247 so adapted; against a top-30% shover, 9 and 28 (`research/scripts/jammer_test.py`). Below 25% the gain is small and a wrong read costs more, so Kestrel plays its own strategy. The answer is marked `shove_read` in `/v1/decide`.
@@ -166,7 +169,7 @@ into Kestrel, so there is nothing to install.
 
 ## Docker (the lab)
 
-`kestrel/Dockerfile` builds the server with nm51, nm46, nm25, nm17, nm30 and nm37 and the web app; CI (`kestrel-docker.yml`)
+`kestrel/Dockerfile` builds the server with nm51, nm51-pro, nm46, nm25, nm17, nm30 and nm37 and the web app; CI (`kestrel-docker.yml`)
 self-tests every image (nm17, nm30's bounties, nm37's cash) and pushes it to `ghcr.io/nodalytics/kestrel`.
 `kestrel/docker/compose.yml` runs it beside the test platform for unattended bot sessions:
 

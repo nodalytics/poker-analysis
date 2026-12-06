@@ -63,7 +63,8 @@ int main(int argc, char** argv) {
 
     Check actor{"actor", 0}, street{"street", 0}, legal{"legal", 0}, targets{"targets", 0}, feat{"features", 2e-5, 0, true},
         str{"strength", 1e-5}, logit{"logits", 2e-3}, value{"value", 2e-3}, pay{"payoffs", 1e-2},
-        eq0{"start ICM", 1e-5}, done{"hand over", 0}, icmc{"ICM cases", 1e-5};
+        eq0{"start ICM", 1e-5}, done{"hand over", 0}, icmc{"ICM cases", 1e-5},
+        rules{"play rules (pro)", 5e-3};
     int h = 0;
     for (auto& H : V["hands"]) {
         std::string w0 = "hand " + std::to_string(h++);
@@ -109,6 +110,13 @@ int main(int argc, char** argv) {
             auto wlg = St["logits"].get<std::vector<double>>();
             for (size_t k = 0; k < wlg.size(); ++k) logit.cmp(lg[k], wlg[k], w + " logit " + std::to_string(k));
             value.cmp(v, St["value"].get<double>(), w);
+            if (St.contains("rules") && H.contains("cards")) {  // the pro's rule set against research's pro_rules.py
+                auto cd = H["cards"].get<std::vector<int>>();
+                auto p = net.policy(lg, L);
+                apply_play_rules(T, i, cd[2 * i], cd[2 * i + 1], p, info.pro_rules);
+                auto want = St["rules"].get<std::vector<double>>();
+                for (size_t k = 0; k < want.size(); ++k) rules.cmp(p[k], want[k], w + " slot " + std::to_string(k));
+            }
             T.step(St["action"].get<int>());
         }
         done.eq(T.done(), 1, w0);
@@ -280,7 +288,7 @@ int main(int argc, char** argv) {
             sp.board.clear();
             for (int k = 0; k < nb[st]; ++k) sp.board.push_back(card_str(deck[d + k]));
             std::string w = "hand " + std::to_string(hand) + " decision " + std::to_string(rdec++);
-            if (info.feat_tourney) apply_play_rules(T, i, hole[i][0], hole[i][1], p);  // as ninemax_decide does
+            if (info.feat_tourney) apply_play_rules(T, i, hole[i][0], hole[i][1], p, info.pro_rules);  // as ninemax_decide does
             auto adv = ninemax_decide(net, sp);
             rturn.eq(adv.error.empty() && adv.translated == 0, 1, w + " " + adv.error);
             std::vector<double> got(menu.A, 0.0);
@@ -406,7 +414,7 @@ int main(int argc, char** argv) {
     bool ok = true;
     std::printf("kestrel self-test: %zu 9-max hands, %d ICM cases, %d heads-up decisions, %d with the defence floor "
                 "(%d floored), %d replayed platform decisions\n", V["hands"].size(), c, hc, fc, floored, rdec);
-    for (Check* k : {&actor, &street, &legal, &targets, &feat, &str, &logit, &value, &done, &pay, &eq0, &icmc, &hturn,
+    for (Check* k : {&actor, &street, &legal, &targets, &feat, &str, &logit, &value, &done, &pay, &eq0, &icmc, &rules, &hturn,
                      &hnode, &hbk, &hn, &hkind, &hprob, &hto, &fagree, &rturn, &rprob, &rto, &mwc, &bfwd, &bval, &srch, &pko, &lineup, &odd}) {
         std::printf("  %-6s %-10s %6ld checks, worst error %.2e (tolerance %.0e)%s\n", k->bad ? "FAIL" : "ok",
                     k->name.c_str(), k->n, k->worst, k->tol, k->bad ? "" : "");

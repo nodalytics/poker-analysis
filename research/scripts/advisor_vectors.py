@@ -85,12 +85,17 @@ def main():
         "arch": getattr(net, "arch", "mlp"),
         **({"ctx_heads": net.ctx_enc.layers[0].self_attn.num_heads} if hasattr(net, "ctx_enc") else {}),
         "pre_strength": r6(dealer.pre_strength.tolist()),
+        # Kestrel's play rules for it (play_rules.hpp): "pro" for the pro's set (the recipe's play_rules), else standard
+        **({"play_rules": cfg["play_rules"]} if cfg.get("play_rules") else {}),
         # the folder and file name only: net.json ships in public releases, and a full path names the machine's user
         "source": os.path.join(os.path.basename(os.path.dirname(os.path.abspath(a.model))), os.path.basename(a.model)),
     }  # fmt: skip
     json.dump(meta, open(os.path.join(wd, "net.json"), "w"), indent=1)
 
     # ---- hands ----
+    pro = cfg.get("play_rules") == "pro"
+    if pro:
+        import pro_rules
     hands = []
     for h in range(a.hands):
         stacks, pay = context(1, P, dev)
@@ -119,6 +124,12 @@ def main():
                 "targets": [int(x) for x in t[0]], "strength": round(float(s), 6), "feat": r6(feat[0]),
                 "logits": r6(lg[0]), "value": round(float(v), 6), "action": act,
             })  # fmt: skip
+            if pro:  # the pro's rule set as play() applies it (purify, then pro_rules.PRO): Kestrel's must match
+                kept = torch.where(p >= 0.05, p, torch.zeros_like(p))
+                pr = torch.where(kept.sum(1, keepdim=True) > 0, kept, p)
+                pr = pr / pr.sum(1, keepdim=True)
+                holes = torch.as_tensor(cd[:, : 2 * P]).view(-1, P, 2)
+                steps[-1]["rules"] = r6(pro_rules.apply(pro_rules.PRO, holes, T, g, i, pr, legal.bool(), menu)[0])
             T.step(g, torch.tensor([act]))
         u = T.payoffs(rk)
         hands.append({

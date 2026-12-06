@@ -95,7 +95,9 @@ on one GPU.
   - `tourney`, `ante`, `no-open-limp` and `depths`, the game.
 
   `python scripts/ninemax_selfplay.py --help` lists every flag;
-- `gates`: the thresholds the model must pass in step 4.
+- `gates`: the thresholds the model must pass in step 4;
+- `play_rules` (optional): `pro` ships the model with the pro's rule set (Kestrel's README, "The pro's rule set";
+  `pipeline/recipes/mtt9-nm51-pro.yaml`); without it, the standard rules.
 
 **Start training:**
 

@@ -247,6 +247,9 @@ Net::Net(const std::string& dir) {
     info_.history = j["features"].value("history", 0);
     info_.ctx_heads = j.value("ctx_heads", 4);
     info_.feat_texture = j["features"].value("texture", false);
+    const std::string rules = j.value("play_rules", std::string("standard"));
+    if (rules != "standard" && rules != "pro") throw std::runtime_error("net.json: unknown play_rules " + rules);
+    info_.pro_rules = rules == "pro";
     if (info_.arch != "mlp" && info_.arch != "sets" && info_.arch != "attn")
         throw std::runtime_error("net.json: unknown arch " + info_.arch);
     if (info_.arch == "attn" && info_.history <= 0) throw std::runtime_error("net.json: arch attn without history inputs");

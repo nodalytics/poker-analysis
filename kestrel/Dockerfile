@@ -11,6 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends g++ cmake ninja
 WORKDIR /src
 COPY kestrel/ kestrel/
 COPY research/models/ninemax/nm51/net.bin research/models/ninemax/nm51/net.json research/models/ninemax/nm51/
+COPY research/models/ninemax/nm51-pro/net.bin research/models/ninemax/nm51-pro/net.json research/models/ninemax/nm51-pro/
 COPY research/models/ninemax/nm46/net.bin research/models/ninemax/nm46/net.json research/models/ninemax/nm46/
 COPY research/models/ninemax/nm25/net.bin research/models/ninemax/nm25/net.json research/models/ninemax/nm25/
 COPY research/models/ninemax/nm17/net.bin research/models/ninemax/nm17/net.json research/models/ninemax/nm17/

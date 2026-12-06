@@ -745,7 +745,7 @@ def play(dealer, menu, policies, bk, rk, record=False, dev="cuda", learner=None,
             m = pol_of == k
             if not m.any():
                 continue
-            pm = pmenus[k]
+            pm, fm = pmenus[k], None
             feat_k, legal_k = features(T, g[m], i[m], pm, sizehead=sheads[k]) if own[k] else (feat[m], legal[m])
             if own[k] and rec_own and k in lk:
                 own_rows[k] = (m, feat_k, legal_k)
@@ -800,7 +800,18 @@ def play(dealer, menu, policies, bk, rk, record=False, dev="cuda", learner=None,
             if rl:  # the pro's preflop corrections (pro_rules.py), with this deal's hole cards
                 import pro_rules
 
+                before = probs
                 probs = pro_rules.apply(rl, pol.holes, T, g[m], i[m], probs, legal_k, pm, st=s[m], pol=pol)
+                rec_rules = getattr(pol, "rule_rec", None)
+                if rec_rules is not None and not own[k] and fm is not None:  # the pro's model: the decisions the
+                    # rules changed, with the rules' move as the target (pro_model_data.py; the trainer's distill shards)
+                    ch = (probs - before).abs().sum(1) > 1e-6
+                    if ch.any():
+                        gm, im = g[m][ch], i[m][ch]
+                        rec_rules.append({"feat": fm[ch].half(), "bk": mybk[m][ch].short(),
+                                          "street": T.street[gm].byte(), "strength": s[m][ch].half(),
+                                          "legal": legal_k[ch], "q": torch.zeros_like(probs[ch]),
+                                          "pnet": probs[ch].half(), "moved": (probs - before)[ch].abs().sum(1) / 2})  # fmt: skip
             a[m] = torch.multinomial(probs, 1).squeeze(1)
         if record:
             keep = torch.ones_like(i, dtype=torch.bool) if learner is None else torch.isin(pol_of, lids)
@@ -1000,8 +1011,11 @@ def duplicate(dealer, menu, hero, villain, n, dev, cv=False, chips=False, per_de
     result on every deal (bb, a numpy array), as (m, lo, hi, x), so two heroes on the same deals can be compared deal by
     deal (a paired difference and its interval)."""
     P = dealer.P
-    bk, rk, cd = dealer.deal(n, cards=FEAT["texture"])
+    ruled = [p for p in (hero, villain) if not isinstance(p, str) and getattr(p, "rules", None)]
+    bk, rk, cd = dealer.deal(n, cards=FEAT["texture"] or bool(ruled))
     board = board_of(cd, P, dev)
+    for p in ruled:  # the pro's corrections need this deal's hole cards (pro_rules.py)
+        p.holes = torch.as_tensor(cd[:, : 2 * P], device=dev).view(-1, P, 2)
     ctx = context(n, P, dev)  # the same stacks (and payouts) for every seating
     per = torch.zeros(n, device=dev)
     xs = []

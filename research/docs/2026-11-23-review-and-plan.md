@@ -477,6 +477,53 @@ rule bots. Against nm51, which the read flags, it costs −0.2 [−0.9, +0.5].
 **Adopted in Kestrel** (`core/src/play_rules.cpp`, for tournament networks, its bots and its advice): purify at 5% and
 rule 6. Not adopted: 1-5.
 
+### The pro's rules against people, and his model (2026-12-05/06)
+
+**Against human-like players** (`pipeline_opponents.py --run-rules R`, nm51 with rule R and purify 0.05 against nm51
+with purify 0.05, eight copies of each opponent, 20,000 deals; `results/rules/people_*.json`). The human styles are the
+eight fitted to real hands (`results/human_styles/styles.json`). bb/100, positive for the rule:
+
+| Rule | reg | tag | maniac | station | random | human 1-8, mean | significant (human) |
+|---|---|---|---|---|---|---|---|
+| bb_defend | +0.42 | +0.29 | +0.10 | 0.00 | −0.79 | −0.04 | human2 −0.41 |
+| mp_open | 0.00 | −0.10 | +0.08 | +0.02 | −0.81 | +0.09 | |
+| btn_steal | +0.50 | +0.39 | −0.25 | +0.07 | −0.08 | −0.32 | five of eight, −0.34 to −0.53 |
+| set_mine | −0.29 | +0.18 | +0.19 | −0.03 | −0.63 | +0.18 | human5 +0.66 |
+| bb_no_shove | −0.14 | +0.09 | +0.38 | −0.01 | −0.01 | +0.16 | |
+| all six (PRO) | +0.56 | +0.67 | +0.02 | +0.08 | −0.07 | −0.42 | human6 −1.46, human7 −0.87 |
+
+So against people the rules are small either way; the button steal is the one clear cost.
+
+**nm51-pro** (`pipeline/recipes/mtt9-nm51-pro.yaml`, `results/pro_model/`). The pro wants Kestrel to play his way
+regardless, so nm51 was trained on his rules: `pro_model_data.py` played 500,000 deals of nm51 with PRO on and kept
+the 607,765 decisions the rules changed (the rules' move as the target; `data_report.json`), and nm51 trained 120
+minutes on its usual game plus those targets (`--distill`, weight 2; `train_args.txt`). Compliance (1 − probability
+moved by the rule per spot; `compliance_*.json`), nm51 → nm51-pro: bb_defend 42% → 99.8%, mp_open 94 → 99.9,
+btn_steal 9 → 97.7, set_mine 24 → 89.1, bb_no_shove 92 → 99.7, fold_3way_pro 80 → 98.1. Its end-of-training
+evaluation stayed with nm51's (tag +29.1, reg +25.1, station +120.0, maniac +519.5; exploiter +2.9 [+1.5, +4.3]).
+Three comparisons, 20,000 deals, purify 0.05 on both sides:
+- learned (nm51-pro alone) vs bolted on (nm51 + PRO): level against reg, tag, maniac and random; station +93.6
+  (nm51-pro on its own has no three-way fold); human1-7 −0.17 to −0.68 within noise, human8 −1.08 [−1.91, −0.25];
+- shipped (nm51-pro + PRO) vs bolted on: within ±0.7 everywhere but station +2.3 [+1.7, +2.9]: training adds
+  nothing measurable over enforcing the rules, it just plays his way without needing them;
+- shipped vs Kestrel's nm51 (purify + fold_3way): rule bots level (station +1.2, random −1.7); humans −0.65 on
+  average, three of eight significantly worse (−1.0 to −1.1), none better. That is the price of his style.
+
+Kestrel 0.5.8 ships it as an option, not the default (the user's choice, 2026-12-06), with the pro's rule set in
+C++ (`play_rules.hpp`, `net.json` `"play_rules": "pro"`). The C++ rules match `pro_rules.py` on every decision of the
+self-test (nm51 under PRO: 13,127 preflop decisions, 713 changed by a rule, worst difference 8e-5). It failed the
+release gate and was packaged over it (`results/models/nmpro1_gate.json`, `sense.json`): push/fold 0.836 (needs
+0.85) and 7/16 poker-sense bands; the failing bands are his rules (button opens 98%, big blind defends 99.6%, small
+blind opens 89%). 1-vs-8 against nm51 (the network alone) −1.5 [−2.1, −0.9], inside the −1 limit.
+
+**The three-way fold loses to calling stations.** nm51 with purify only against nm51 with purify and fold_3way, eight
+stations: +131.0 against +33.0, −98.0 [−102.9, −93.2] for the rule (`pro_model/fold3way_check.json`); replicated on
+fresh deals (seed 31, `rules/fold3way_off_seed31.json`): +97.7 [+95.3, +100.1] for dropping it, reg +0.88 [+0.37,
++1.38] for dropping it, tag, maniac and random within noise, human1-8 −0.74 to +0.46 (mean −0.13; human2 and human5
+barely in the rule's favour). Stations put three or more into every pot, so the fold throws away hands that beat
+them; the rule's adoption gains (+0.26, +0.16) were measured against nm51 tables only. It is still Kestrel's default
+(and fold_3way_pro is in the pro's set): dropping or gating it waits on the user.
+
 ## 6. To do (updated 2026-11-27)
 
 Done this round: the blueprint sampling and tree trials (`2026-11-24-slumbot-nl.md`: flop cycle and batched updates

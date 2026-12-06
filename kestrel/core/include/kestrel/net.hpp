@@ -22,6 +22,7 @@ struct NetInfo {
     bool size_head = false;  // plan B: fold/call/raise/all-in, then a size scored by g(h, size) (research SizeHeadNet)
     int nbase = 0;           // a size-head network's inputs before the 2 x S size columns  // progressive knockouts: the share of the money in bounties the network trained with (0: none)
     std::vector<float> pre_strength;
+    bool pro_rules = false;  // net.json "play_rules": "pro": the pro's rule set (play_rules.hpp), else the standard one
 };
 
 struct TourneyCtx {

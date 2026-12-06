@@ -69,6 +69,14 @@ def recipe_of(run_dir, path=None):
     return yaml.safe_load(open(p))
 
 
+def ship_config(run_dir, r, out_dir):
+    """The run's config.json as it ships, with the recipe's play_rules (Kestrel's rule set for it, net.json)."""
+    cfg = json.load(open(os.path.join(run_dir, "config.json")))
+    if r.get("play_rules"):
+        cfg["play_rules"] = r["play_rules"]
+    json.dump(cfg, open(os.path.join(out_dir, "config.json"), "w"), indent=1)
+
+
 # ---- train ----
 
 
@@ -167,7 +175,7 @@ def gate(a):
             st = torch.load(snap, map_location="cpu", weights_only=True)
             avg = {k: (v.half() if v.is_floating_point() else v) for k, v in st["avg"].items()}
             torch.save({"avg": avg, "hands": st["hands"]}, os.path.join(half, "avg_fp16.pt"))
-            shutil.copy(os.path.join(a.run, "config.json"), os.path.join(half, "config.json"))
+            ship_config(a.run, r, half)
             vec = os.path.join(tmp, f"vectors_{name}.json")
             run([PY, "scripts/advisor_vectors.py", os.path.join(half, "avg_fp16.pt"), "--out", tmp, "--vectors-out",
                  vec], check=True, capture_output=True)  # fmt: skip
@@ -192,7 +200,7 @@ def package(a):
     gate_path = os.path.join(RES, f"{name_run}_gate.json")
     gres = json.load(open(gate_path)) if os.path.exists(gate_path) else None
     if not a.force and not (gres and gres["passed"]):
-        sys.exit(f"the gate has not passed for {a.run} ({gate_path}); run `gate` first, or --force")
+        sys.exit(f"the gate has not passed for {a.run} ({gate_path}); run `gate` first, or --force REASON")
     r = recipe_of(a.run, a.recipe)
     snap = snapshot_path(a.run, a.snapshot)
     stem = f"{a.name}-{a.version}"
@@ -207,7 +215,7 @@ def package(a):
     st = torch.load(snap, map_location="cpu", weights_only=True)
     avg = {k: (v.half() if v.is_floating_point() else v) for k, v in st["avg"].items()}
     torch.save({"avg": avg, "hands": st["hands"]}, os.path.join(mdir, "avg_fp16.pt"))
-    shutil.copy(os.path.join(a.run, "config.json"), os.path.join(mdir, "config.json"))
+    ship_config(a.run, r, mdir)
     vec = os.path.join(mdir, f"vectors_{a.name}.json")
     run([PY, "scripts/advisor_vectors.py", os.path.join(mdir, "avg_fp16.pt"), "--out", mdir, "--vectors-out", vec],
         check=True)  # fmt: skip
@@ -217,7 +225,7 @@ def package(a):
         "players": cfg.get("players", 9), "about": r.get("about", ""),
         "trained": {"run": a.run, "snapshot": os.path.basename(snap), "hands": int(st["hands"]),
                     "recipe": r},
-        "gates": gres, "created": time.strftime("%Y-%m-%d %H:%M"),
+        "gates": gres, **({"gate_override": a.force} if a.force else {}), "created": time.strftime("%Y-%m-%d %H:%M"),
         "files": {f: sha256(os.path.join(mdir, f)) for f in sorted(os.listdir(mdir))},
     }  # fmt: skip
     json.dump(manifest, open(os.path.join(mdir, "model.json"), "w"), indent=1)
@@ -246,7 +254,8 @@ def publish(a):
     notes = (f"{manifest['name']} {manifest['version']}: {manifest.get('about', '')}\n\n"
              f"Game: {manifest['game']}. Trained {manifest['trained']['hands'] / 1e9:.1f} billion hands "
              f"({manifest['trained']['run']}, {manifest['trained']['snapshot']}).\n\nGates:\n{gl}\n\n"
-             f"Install: kestreld models install {os.path.basename(tgz)}  (checked against the .sha256)")  # fmt: skip
+             + (f"Released over a failed gate: {manifest['gate_override']}\n\n" if manifest.get("gate_override") else "")
+             + f"Install: kestreld models install {os.path.basename(tgz)}  (checked against the .sha256)")  # fmt: skip
     run(["gh", "release", "create", tag, tgz, tgz + ".sha256", "--title", f"Model {manifest['name']} "
          f"{manifest['version']}", "--notes", notes], check=True, env=os.environ)  # fmt: skip
     mp = os.path.join(ROOT, "models", "manifest.json")
@@ -277,7 +286,7 @@ def main():
     p.add_argument("--version", required=True)
     p.add_argument("--snapshot")
     p.add_argument("--recipe")
-    p.add_argument("--force", action="store_true")
+    p.add_argument("--force", metavar="REASON", help="package over a failed gate; the reason ships in model.json")
     u = sub.add_parser("publish")
     u.add_argument("package")
     a = ap.parse_args()

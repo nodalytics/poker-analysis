@@ -310,7 +310,7 @@ NMAdvice ninemax_decide(const Net& net, const NMSpot& sp, const SearchConfig* se
         }
     }
     if (net.info().feat_tourney) {  // measured on tournaments (play_rules.hpp)
-        apply_play_rules(T, me, cards[0], cards[1], p);
+        apply_play_rules(T, me, cards[0], cards[1], p, net.info().pro_rules);
         if (T.aggressor >= 0 && who[T.aggressor] >= 0)
             if (auto it = sp.shove_rates.find(sp.players[who[T.aggressor]].id); it != sp.shove_rates.end())
                 adv.shove_read = apply_shove_read(T, me, strength(net.info(), 0, bk[0]), it->second, p);

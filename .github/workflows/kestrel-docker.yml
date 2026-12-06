@@ -40,12 +40,14 @@ jobs:
           st --model $M/nm30 --nine-max $T/vectors_nm30.json | tee r2; grep -qx PASS r2
           st --model $M/nm37 --nine-max $T/vectors_nm37.json | tee r3; grep -qx PASS r3
           st --model $M/nm51 --nine-max $T/vectors_nm51.json | tee r4; grep -qx PASS r4
+          st --model $M/nm51-pro --nine-max $T/vectors_nm51-pro.json | tee r5; grep -qx PASS r5
       - name: the server starts and answers
         run: |
           docker run -d --name kestrel-check -v "$PACK:/data/pack:ro" kestrel:ci
           for i in $(seq 30); do docker exec kestrel-check curl -fs http://127.0.0.1:8890/v1/health && break; sleep 1; done
           docker exec kestrel-check curl -fs http://127.0.0.1:8890/v1/engines | grep -q '"nm30"'
           docker exec kestrel-check curl -fs http://127.0.0.1:8890/v1/engines | grep -q '"nm51"'
+          docker exec kestrel-check curl -fs http://127.0.0.1:8890/v1/engines | grep -q '"nm51-pro"'
           docker rm -f kestrel-check
       - name: push
         run: |

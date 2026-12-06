@@ -1,5 +1,5 @@
 // Kestrel's play rules (play_rules.hpp) on spots built by hand: purify, the three-way fold, the shove read and the
-// station read, the bluffer read.
+// station read, the bluffer read; and the pro's set.
 //   kestrel_play_rules_check
 #include <cmath>
 #include <cstdio>
@@ -105,6 +105,75 @@ int main() {
         check(apply_bluffer_read(T, 1, 0.55, bluffer, p) && p[0] == 0.0f && p[1] == 1.0f, "strength 0.55: call, not fold");
         check(!apply_bluffer_read(T, 1, 0.40, bluffer, q) && q[0] == 0.6f, "strength 0.40: the network's own move");
         check(!apply_bluffer_read(T, 1, 0.55, none, r) && r[0] == 0.6f, "not a bluffer's bet: no change");
+    }
+    {  // the pro's set (net.json "play_rules": "pro")
+        auto fold_to = [&](Table& T, int seat) {
+            while (T.actor() != seat) T.step(0);
+        };
+        {  // bb_defend: UTG raises to 2bb, everyone folds; the big blind's fold goes to the call
+            Table T(stacks, menu, rules);
+            T.step_to(2 * BB);
+            fold_to(T, 1);
+            std::vector<float> p(A, 0.0f);
+            p[0] = 0.7f, p[1] = 0.3f;
+            apply_play_rules(T, 1, card(5, 0), card(0, 1), p, true);
+            check(p[0] == 0.0f && p[1] == 1.0f, "pro: the big blind defends 72o against a 2bb raise");
+        }
+        {  // mp_open: UTG first in with AQo never folds; 72o may
+            Table T(stacks, menu, rules);
+            std::vector<float> p(A, 0.0f), q;
+            p[0] = 0.6f, p[2] = 0.4f;
+            q = p;
+            apply_play_rules(T, T.actor(), card(12, 0), card(10, 1), p, true);
+            check(p[0] == 0.0f && p[2] == 1.0f, "pro: UTG opens AQo");
+            apply_play_rules(T, T.actor(), card(5, 0), card(0, 1), q, true);
+            check(q[0] == 0.6f, "pro: UTG's 72o keeps its fold");
+        }
+        {  // btn_steal: folded to the button, any two cards raise to the size nearest 2bb
+            Table T(stacks, menu, rules);
+            fold_to(T, 8);
+            std::vector<float> t;
+            const auto L = T.legal(&t);
+            int want = -1;
+            for (int k = 0; k < menu.S; ++k)
+                if (L[2 + k] && (want < 0 || std::fabs(t[k] - 2.0f * BB) < std::fabs(t[want] - 2.0f * BB))) want = k;
+            std::vector<float> p(A, 0.0f);
+            p[0] = 1.0f;
+            apply_play_rules(T, 8, card(5, 0), card(0, 1), p, true);
+            check(want >= 0 && p[2 + want] == 1.0f, "pro: the button raises 72o to the size nearest 2bb");
+            std::vector<float> q(A, 0.0f);
+            q[0] = 1.0f;
+            apply_play_rules(T, 8, card(5, 0), card(0, 1), q);
+            check(q[0] == 1.0f, "standard: the button's fold stands");
+        }
+        {  // set_mine: UTG raises to 2.5bb; MP calls 66 with 20bb
+            Table T(stacks, menu, rules);
+            T.step_to(5 * BB / 2);
+            std::vector<float> p(A, 0.0f);
+            p[0] = 0.5f, p[A - 1] = 0.5f;
+            apply_play_rules(T, T.actor(), card(4, 0), card(4, 1), p, true);
+            check(p[1] == 1.0f, "pro: 66 calls a 2.5bb raise");
+        }
+        {  // bb_no_shove: UTG raises to 3bb, folded to the big blind: its all-in goes to the call
+            Table T(stacks, menu, rules);
+            T.step_to(3 * BB);
+            fold_to(T, 1);
+            std::vector<float> p(A, 0.0f);
+            p[0] = 0.5f, p[A - 1] = 0.5f;
+            apply_play_rules(T, 1, card(12, 0), card(12, 1), p, true);
+            check(p[0] == 0.5f && p[1] == 0.5f && p[A - 1] == 0.0f, "pro: the big blind calls AA instead of shoving");
+        }
+        {  // fold_3way_pro: UTG raises, UTG+1 calls; JJ folds in the pro's set, QQ does not
+            Table T(stacks, menu, rules);
+            T.step(2), T.step(1);
+            std::vector<float> p(A, 0.0f), q;
+            p[1] = 0.6f, p[2] = 0.4f;
+            q = p;
+            apply_play_rules(T, T.actor(), card(9, 0), card(9, 1), p, true);
+            check(p[0] == 1.0f, "pro: three-way pot, JJ folds");
+            apply_play_rules(T, T.actor(), card(10, 0), card(10, 1), q, true);
+            check(q[0] == 0.0f && std::fabs(q[1] - 0.6f) < 1e-6, "pro: three-way pot, QQ keeps its move");
+        }
     }
     std::printf("%s\n", ok ? "PASS" : "FAIL");
     return ok ? 0 : 1;
