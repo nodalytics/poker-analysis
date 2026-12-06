@@ -14,6 +14,7 @@ COPY research/models/ninemax/nm51/net.bin research/models/ninemax/nm51/net.json 
 COPY research/models/ninemax/nm51-pro/net.bin research/models/ninemax/nm51-pro/net.json research/models/ninemax/nm51-pro/
 COPY research/models/ninemax/nm25-pro/net.bin research/models/ninemax/nm25-pro/net.json research/models/ninemax/nm25-pro/
 COPY research/models/ninemax/nm46-pro/net.bin research/models/ninemax/nm46-pro/net.json research/models/ninemax/nm46-pro/
+COPY research/models/ninemax/nm51-pro2/net.bin research/models/ninemax/nm51-pro2/net.json research/models/ninemax/nm51-pro2/
 COPY research/models/ninemax/nm46/net.bin research/models/ninemax/nm46/net.json research/models/ninemax/nm46/
 COPY research/models/ninemax/nm25/net.bin research/models/ninemax/nm25/net.json research/models/ninemax/nm25/
 COPY research/models/ninemax/nm17/net.bin research/models/ninemax/nm17/net.json research/models/ninemax/nm17/

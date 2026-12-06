@@ -1,7 +1,7 @@
 {
  "champions": {
   "9max-mtt": "nm51",
-  "9max-mtt-pro": "nm51-pro"
+  "9max-mtt-pro": "nm51-pro2"
  },
  "headsup_pack": {
   "archive_sha256": "d0547d3f4948976a267f41f6e42b03a662282ded7225869b1ba0fda4b057572a",
@@ -226,6 +226,18 @@
     "config.json": "60eee58379f104a1dfeaa60554a94d4561005eb32ee3c44940b042e509319f54"
    },
    "source": "blueprint/nm51pro"
+  },
+  "nm51-pro2": {
+   "family": "pro",
+   "hands_trained": 6260703232,
+   "minutes_trained": 480.0,
+   "note": "pro family champion, 2026-12-06: nm51-pro trained 360 more minutes with the pro's rules played in its own games (--play-rules PRO); adopted by its registration (results/prereg/2026-12-06-nm51pro2-rules-on.json): +0.45 [+0.13, +0.76] bb/100 against nm51-pro, the human-like styles mean +0.16 and none worse, the pro gate passed (results/models/nm51pro2_gate.json). Bundled in Kestrel 0.5.8",
+   "release": "model-nm51-pro2-v1",
+   "sha256": {
+    "avg_fp16.pt": "046fa8b7e1779cb62145d6ba4277514927b9f8005b2e32c03be6cb3f41facc10",
+    "config.json": "a7b505471a041a99e325b2d772068e945d7c94476061cf4a1edd0a176acfa64d"
+   },
+   "source": "blueprint/nm51pro2"
   }
  },
  "releases": {
@@ -283,6 +295,14 @@
    "gates_passed": false,
    "name": "nm51-pro",
    "sha256": "e3dc8dbf324a1c558f75b22939d0990227bb21d0c93658d9be9ac9db0e079e07",
+   "version": "1"
+  },
+  "model-nm51-pro2-v1": {
+   "asset": "nm51-pro2-1.tar.gz",
+   "game": "9max-mtt",
+   "gates_passed": true,
+   "name": "nm51-pro2",
+   "sha256": "c3c786467a22371c493da5031f4d0e75ef43f453d45cf0ee2c57b8f76a1b6758",
    "version": "1"
   }
  }
