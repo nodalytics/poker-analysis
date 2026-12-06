@@ -604,10 +604,17 @@ $("#connDel").onclick = async () => {
   if (r.error) return toast(r.error);
   await reloadConnectors(); toast(`Removed ${name}`);
 };
+// model families (2026-12-06): the pro models (the pro's rule set) in their own group when there are any
+const FAMILY = { standard: "Models", pro: "Pro models (the pro's preflop rules)" };
+function byFamily(models, option) {
+  const fams = [...new Set(models.map(m => m.family || "standard"))];
+  if (fams.length < 2) return models.map(option).join("");
+  return fams.map(f => `<optgroup label="${esc(FAMILY[f] || f)}">${models.filter(m => (m.family || "standard") === f).map(option).join("")}</optgroup>`).join("");
+}
 function fillEngines() {
   const c = connectors.find(x => x.name === $("#conn").value); if (!c) return;
   const fits = engines.models.filter(m => m.players === c.players);
-  $("#model").innerHTML = engines.models.map(m => `<option value="${esc(m.name)}" ${m.available && m.players === c.players ? "" : "disabled"}>${esc(m.name)} · ${esc(m.game)}</option>`).join("");
+  $("#model").innerHTML = byFamily(engines.models, m => `<option value="${esc(m.name)}" ${m.available && m.players === c.players ? "" : "disabled"}>${esc(m.name)} · ${esc(m.game)}</option>`);
   const first = fits.find(m => m.available); if (first) $("#model").value = first.name;
   $("#solver").innerHTML = engines.solvers.map(x => `<option value="${esc(x.name)}" ${x.available && (x.name === "none" || (x.players || 2) === (c.players > 2 ? 9 : 2)) ? "" : "disabled"}>${esc(x.name)}</option>`).join("");
   $("#solver").value = "none"; $("#tourneyField").style.display = c.players > 2 ? "" : "none"; showAbout();
@@ -624,7 +631,7 @@ $("#kind").onclick = ev => {
   $("#sessionFields").style.display = k === "session" ? "" : "none";
   $("#practiceFields").style.display = k === "practice" ? "" : "none";
   const pm = engines.models.filter(m => m.practice);
-  $("#pmodel").innerHTML = pm.map(m => `<option>${esc(m.name)}</option>`).join("") || `<option disabled>no 9-max model installed</option>`;
+  $("#pmodel").innerHTML = byFamily(pm, m => `<option>${esc(m.name)}</option>`) || `<option disabled>no 9-max model installed</option>`;
   if (!lineup.length) lineupDefault();
   showWho();
 };
@@ -647,7 +654,8 @@ function drawLineup() {
   while (lineup.length < n) lineup.push(dm[lineup.length % dm.length]);
   lineup.length = n;
   const game = Object.fromEntries(engines.models.map(m => [m.name, m.game]));
-  const opts = v => [...ms.map(m => `<option value="${esc(m)}" ${m === v ? "selected" : ""}>${esc(m)}${/bounty/.test(game[m] || "") ? " (bounty)" : ""}</option>`), `<option value="you" ${v === "you" ? "selected" : ""}>You</option>`].join("");
+  const pm = engines.models.filter(m => ms.includes(m.name));
+  const opts = v => byFamily(pm, m => `<option value="${esc(m.name)}" ${m.name === v ? "selected" : ""}>${esc(m.name)}${/bounty/.test(game[m.name] || "") ? " (bounty)" : ""}</option>`) + `<option value="you" ${v === "you" ? "selected" : ""}>You</option>`;
   $("#lineup").innerHTML = lineup.map((v, k) => `<span class="k mono">seat ${k + 1}</span><select data-k="${k}">${opts(v)}</select>`).join("");
   $("#lineup").querySelectorAll("select").forEach(sel => sel.onchange = () => {
     const k = +sel.dataset.k;

@@ -7,7 +7,10 @@
       The quality gates, with the recipe's thresholds: the poker-sense checks, push/fold agreement with the ICM charts,
       a duplicate match against the current champion of the game (models/manifest.json "champions"), and Kestrel's
       C++ self-test on this network. Writes results/models/<name>_gate.json; a model that fails a gate does not ship.
-  package RUN --name NAME --version V [--snapshot ...] [--force]
+      Model families (2026-12-06): a recipe's `family` (standard, or pro: the pro's rule set, play_rules pro) keeps its
+      own champion (champions["9max-mtt-pro"]); its gates may leave out the sense checks and push/fold seats its rules
+      decide (sense_skip, pushfold_skip) and add compliance_min, how far the network plays the rules by itself.
+  package RUN --name NAME --version V [--snapshot ...] [--force REASON]
       A versioned archive dist/models/<name>-<version>.tar.gz (and .sha256): the fp16 weights, Kestrel's net.bin and
       net.json, its test vectors, and model.json (recipe, training, gate results, every file's sha256). Refused
       unless the gate passed.
@@ -69,6 +72,24 @@ def recipe_of(run_dir, path=None):
     return yaml.safe_load(open(p))
 
 
+def family_game(r):
+    """The game a recipe's champion is kept under: the game, or game-family for a model family (9max-mtt-pro)."""
+    fam = r.get("family", "standard")
+    return r["game"] if fam == "standard" else f"{r['game']}-{fam}"
+
+
+def ship_config(run_dir, r, out_dir):
+    """The run's config.json as it ships, with the recipe's play_rules (Kestrel's rule set for it, net.json)."""
+    cfg = json.load(open(os.path.join(run_dir, "config.json")))
+    for k in ("play_rules", "family"):
+        if r.get(k):
+            cfg[k] = r[k]
+    if r.get("mined_rules"):  # a rule file (rule_mine.py): its rules ship in net.json, and Kestrel plays by them
+        keep = ("id", "when", "do", "mode", "w")
+        cfg["mined_rules"] = [{k: x[k] for k in keep if k in x} for x in json.load(open(r["mined_rules"]))["rules"]]
+    json.dump(cfg, open(os.path.join(out_dir, "config.json"), "w"), indent=1)
+
+
 # ---- train ----
 
 
@@ -119,6 +140,10 @@ def gate(a):
         js = os.path.join(tmp, "sense.json")
         run([PY, "scripts/ninemax_sense.py", snap, "--out", js], env=gpu, check=True, capture_output=True)
         checks = next(iter(json.load(open(js)).values()))["checks"]
+        # a family whose rules decide some of these spots (the pro family: his button steals and big-blind defence)
+        # leaves those checks out: sense_skip, the start of each check's name
+        skip = tuple(g.get("sense_skip", []))
+        checks = [c for c in checks if not c["check"].startswith(skip)] if skip else checks
         n_ok = sum(c["ok"] for c in checks)
         add("poker-sense checks within their bands", n_ok >= g.get("sense_min_ok", 7), f"{n_ok}/{len(checks)}",
             f">= {g.get('sense_min_ok', 7)}")  # fmt: skip
@@ -133,12 +158,13 @@ def gate(a):
             capture_output=True)  # fmt: skip
         tables = json.load(open(jp))
         first = next(k for k in tables if "chip EV" in k)
-        agree = sum(v["agree"] for v in tables[first].values()) / len(tables[first])
+        seats = {k: v for k, v in tables[first].items() if k not in g.get("pushfold_skip", [])}
+        agree = sum(v["agree"] for v in seats.values()) / len(seats)
         add("push/fold agreement with the ICM chart (chip EV)", agree >= g.get("pushfold_agree_min", 0.85),
             round(agree, 3), f">= {g.get('pushfold_agree_min', 0.85)}")  # fmt: skip
         # the champion: a duplicate 1-vs-8 match; the new model must not be clearly worse
         man = json.load(open(os.path.join(ROOT, "models", "manifest.json")))
-        champ = man.get("champions", {}).get(r["game"])
+        champ = man.get("champions", {}).get(family_game(r))
         if champ and g.get("not_worse_than_champion", True):
             cp = os.path.join("models", "ninemax", champ, "avg_fp16.pt")  # relative to ROOT, as ninemax_eval names it
             jc = os.path.join(tmp, "cross.json")
@@ -156,6 +182,16 @@ def gate(a):
                 f"{m:+.1f} [{lo:+.1f}, {hi:+.1f}] bb/100", f"not worse by more than {margin:g} bb/100")  # fmt: skip
         else:
             add("against the champion", True, "no champion for this game yet", "-")
+        # a family with play rules: how far the network plays them by itself (pro_model_data.py --measure), each rule
+        if g.get("compliance_min") is not None:
+            jm = os.path.join(tmp, "compliance.json")
+            run([PY, "scripts/pro_model_data.py", a.run, jm, "--measure", str(g.get("compliance_deals", 40000)),
+                 "--batch", "10000"], env=gpu, check=True, capture_output=True)  # fmt: skip
+            comp = {k: v["compliance"] for k, v in json.load(open(jm))["rules"].items()}
+            worst = min(comp, key=comp.get)
+            add("plays the family's rules by itself (each rule)", comp[worst] >= g["compliance_min"],
+                f"lowest {worst} {comp[worst]:.3f}; " + ", ".join(f"{k} {v:.3f}" for k, v in comp.items()),
+                f">= {g['compliance_min']}")  # fmt: skip
         # Kestrel: the C++ build must reproduce this network (features, logits, game, ICM)
         sel = os.path.join(a.kestrel, "build", "kestrel_selftest")
         if os.path.exists(sel):
@@ -167,7 +203,7 @@ def gate(a):
             st = torch.load(snap, map_location="cpu", weights_only=True)
             avg = {k: (v.half() if v.is_floating_point() else v) for k, v in st["avg"].items()}
             torch.save({"avg": avg, "hands": st["hands"]}, os.path.join(half, "avg_fp16.pt"))
-            shutil.copy(os.path.join(a.run, "config.json"), os.path.join(half, "config.json"))
+            ship_config(a.run, r, half)
             vec = os.path.join(tmp, f"vectors_{name}.json")
             run([PY, "scripts/advisor_vectors.py", os.path.join(half, "avg_fp16.pt"), "--out", tmp, "--vectors-out",
                  vec], check=True, capture_output=True)  # fmt: skip
@@ -192,7 +228,7 @@ def package(a):
     gate_path = os.path.join(RES, f"{name_run}_gate.json")
     gres = json.load(open(gate_path)) if os.path.exists(gate_path) else None
     if not a.force and not (gres and gres["passed"]):
-        sys.exit(f"the gate has not passed for {a.run} ({gate_path}); run `gate` first, or --force")
+        sys.exit(f"the gate has not passed for {a.run} ({gate_path}); run `gate` first, or --force REASON")
     r = recipe_of(a.run, a.recipe)
     snap = snapshot_path(a.run, a.snapshot)
     stem = f"{a.name}-{a.version}"
@@ -207,17 +243,17 @@ def package(a):
     st = torch.load(snap, map_location="cpu", weights_only=True)
     avg = {k: (v.half() if v.is_floating_point() else v) for k, v in st["avg"].items()}
     torch.save({"avg": avg, "hands": st["hands"]}, os.path.join(mdir, "avg_fp16.pt"))
-    shutil.copy(os.path.join(a.run, "config.json"), os.path.join(mdir, "config.json"))
+    ship_config(a.run, r, mdir)
     vec = os.path.join(mdir, f"vectors_{a.name}.json")
     run([PY, "scripts/advisor_vectors.py", os.path.join(mdir, "avg_fp16.pt"), "--out", mdir, "--vectors-out", vec],
         check=True)  # fmt: skip
     cfg = json.load(open(os.path.join(a.run, "config.json")))
     manifest = {
         "format": 1, "name": a.name, "version": str(a.version), "game": r["game"],
-        "players": cfg.get("players", 9), "about": r.get("about", ""),
+        "players": cfg.get("players", 9), "about": r.get("about", ""), "family": r.get("family", "standard"),
         "trained": {"run": a.run, "snapshot": os.path.basename(snap), "hands": int(st["hands"]),
                     "recipe": r},
-        "gates": gres, "created": time.strftime("%Y-%m-%d %H:%M"),
+        "gates": gres, **({"gate_override": a.force} if a.force else {}), "created": time.strftime("%Y-%m-%d %H:%M"),
         "files": {f: sha256(os.path.join(mdir, f)) for f in sorted(os.listdir(mdir))},
     }  # fmt: skip
     json.dump(manifest, open(os.path.join(mdir, "model.json"), "w"), indent=1)
@@ -246,7 +282,8 @@ def publish(a):
     notes = (f"{manifest['name']} {manifest['version']}: {manifest.get('about', '')}\n\n"
              f"Game: {manifest['game']}. Trained {manifest['trained']['hands'] / 1e9:.1f} billion hands "
              f"({manifest['trained']['run']}, {manifest['trained']['snapshot']}).\n\nGates:\n{gl}\n\n"
-             f"Install: kestreld models install {os.path.basename(tgz)}  (checked against the .sha256)")  # fmt: skip
+             + (f"Released over a failed gate: {manifest['gate_override']}\n\n" if manifest.get("gate_override") else "")
+             + f"Install: kestreld models install {os.path.basename(tgz)}  (checked against the .sha256)")  # fmt: skip
     run(["gh", "release", "create", tag, tgz, tgz + ".sha256", "--title", f"Model {manifest['name']} "
          f"{manifest['version']}", "--notes", notes], check=True, env=os.environ)  # fmt: skip
     mp = os.path.join(ROOT, "models", "manifest.json")
@@ -277,7 +314,7 @@ def main():
     p.add_argument("--version", required=True)
     p.add_argument("--snapshot")
     p.add_argument("--recipe")
-    p.add_argument("--force", action="store_true")
+    p.add_argument("--force", metavar="REASON", help="package over a failed gate; the reason ships in model.json")
     u = sub.add_parser("publish")
     u.add_argument("package")
     a = ap.parse_args()

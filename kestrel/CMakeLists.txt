@@ -158,6 +158,23 @@ add_test(NAME selftest_default  # the default 9-max model, nm51, against its vec
          COMMAND kestrel_selftest --vectors ${CMAKE_CURRENT_SOURCE_DIR}/testdata
                  --nine-max ${CMAKE_CURRENT_SOURCE_DIR}/testdata/vectors_nm51.json
                  --model ${KESTREL_DATA}/models/ninemax/nm51 --pack ${KESTREL_DATA}/blueprint/pack)
+add_test(NAME selftest_pro  # nm51-pro, the pro's way of playing: its network and the pro's rule set (play_rules.hpp)
+         COMMAND kestrel_selftest --vectors ${CMAKE_CURRENT_SOURCE_DIR}/testdata
+                 --nine-max ${CMAKE_CURRENT_SOURCE_DIR}/testdata/vectors_nm51-pro.json
+                 --model ${KESTREL_DATA}/models/ninemax/nm51-pro --pack ${KESTREL_DATA}/blueprint/pack)
+add_test(NAME selftest_mined  # mined rules (play_rules.hpp) against research's mined_rules.py, on nm51-pro with test rules
+         COMMAND kestrel_selftest --vectors ${CMAKE_CURRENT_SOURCE_DIR}/testdata
+                 --nine-max ${CMAKE_CURRENT_SOURCE_DIR}/testdata/vectors_nm51-pro-mined.json
+                 --model ${KESTREL_DATA}/models/ninemax/nm51-pro --pack ${KESTREL_DATA}/blueprint/pack
+                 --mined ${CMAKE_CURRENT_SOURCE_DIR}/testdata/mined_rules_test.json)
+add_test(NAME selftest_nm25_pro  # nm25-pro, a pro model: its network and the pro's rule set
+         COMMAND kestrel_selftest --vectors ${CMAKE_CURRENT_SOURCE_DIR}/testdata
+                 --nine-max ${CMAKE_CURRENT_SOURCE_DIR}/testdata/vectors_nm25-pro.json
+                 --model ${KESTREL_DATA}/models/ninemax/nm25-pro --pack ${KESTREL_DATA}/blueprint/pack)
+add_test(NAME selftest_nm46_pro  # nm46-pro, a pro model: its network and the pro's rule set
+         COMMAND kestrel_selftest --vectors ${CMAKE_CURRENT_SOURCE_DIR}/testdata
+                 --nine-max ${CMAKE_CURRENT_SOURCE_DIR}/testdata/vectors_nm46-pro.json
+                 --model ${KESTREL_DATA}/models/ninemax/nm46-pro --pack ${KESTREL_DATA}/blueprint/pack)
 add_test(NAME selftest_nm46  # nm46, shipped beside the default, against its vectors
          COMMAND kestrel_selftest --vectors ${CMAKE_CURRENT_SOURCE_DIR}/testdata
                  --nine-max ${CMAKE_CURRENT_SOURCE_DIR}/testdata/vectors_nm46.json
@@ -186,9 +203,9 @@ install(FILES connectors/slumbot.yaml DESTINATION ${CMAKE_INSTALL_DATADIR}/kestr
 install(DIRECTORY web/ DESTINATION ${CMAKE_INSTALL_DATADIR}/kestrel/web)
 install(DIRECTORY assets/ DESTINATION ${CMAKE_INSTALL_DATADIR}/kestrel/assets)
 install(DIRECTORY testdata DESTINATION ${CMAKE_INSTALL_DATADIR}/kestrel)
-# nm51 is the default (ServeOptions::nine_max_default); nm46 an option against aggressive tables; nm25 the previous champion, nm17 the one before; nm30 bounty (PKO) tournaments; nm37
+# nm51 is the default (ServeOptions::nine_max_default); nm51-pro an option that plays the pro's way (his rule set); nm46 an option against aggressive tables; nm25 the previous champion, nm17 the one before; nm30 bounty (PKO) tournaments; nm37
 # 6-max cash (experimental: its exploiter still finds +5.6 bb/100)
-foreach(m nm51 nm46 nm25 nm17 nm30 nm37)
+foreach(m nm51 nm51-pro nm46-pro nm25-pro nm46 nm25 nm17 nm30 nm37)
   install(FILES ${KESTREL_DATA}/models/ninemax/${m}/net.bin ${KESTREL_DATA}/models/ninemax/${m}/net.json
           DESTINATION ${CMAKE_INSTALL_DATADIR}/kestrel/models/ninemax/${m} OPTIONAL)
 endforeach()
