@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 
+#include "kestrel/play_rules.hpp"
 #include "kestrel/table.hpp"
 
 namespace kestrel {
@@ -23,6 +24,7 @@ struct NetInfo {
     int nbase = 0;           // a size-head network's inputs before the 2 x S size columns  // progressive knockouts: the share of the money in bounties the network trained with (0: none)
     std::vector<float> pre_strength;
     bool pro_rules = false;  // net.json "play_rules": "pro": the pro's rule set (play_rules.hpp), else the standard one
+    std::vector<MinedRule> mined;  // net.json "mined_rules": rules the model's family mined (play_rules.hpp), in order
 };
 
 struct TourneyCtx {

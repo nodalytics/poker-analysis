@@ -2,6 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
+#include <stdexcept>
+
+#include <nlohmann/json.hpp>
 
 namespace kestrel {
 
@@ -143,6 +147,119 @@ bool apply_station_read(const Table& T, int me, double strength, const std::vect
     else
         p[1] = 1.0f;  // every move was a bet or raise: check or call
     return true;
+}
+
+namespace {
+
+int index_of(const char* const* names, int n, const std::string& x, const char* what) {
+    for (int k = 0; k < n; ++k)
+        if (x == names[k]) return k;
+    throw std::runtime_error(std::string("net.json mined_rules: unknown ") + what + " " + x);
+}
+
+}  // namespace
+
+std::vector<MinedRule> parse_mined_rules(const std::string& json_text) {
+    const auto j = nlohmann::json::parse(json_text);
+    std::vector<MinedRule> out;
+    for (const auto& r : j) {
+        MinedRule m;
+        m.id = r.value("id", std::string());
+        for (const auto& c : r.at("when")) {
+            MinedCond mc;
+            mc.feature = index_of(kMinedFeatures, kMinedNFeatures, c.at(0).get<std::string>(), "descriptor");
+            const auto op = c.at(1).get<std::string>();
+            mc.op = op == "<=" ? 0 : op == ">" ? 1 : op == "==" ? 2 : -1;
+            if (mc.op < 0) throw std::runtime_error("net.json mined_rules: unknown operator " + op);
+            mc.value = c.at(2).get<float>();
+            m.when.push_back(mc);
+        }
+        m.move = index_of(kMinedMoves, kMinedNMoves, r.at("do").get<std::string>(), "move");
+        const auto mode = r.at("mode").get<std::string>();
+        m.mode = mode == "only" ? 0 : mode == "never" ? 1 : mode == "mix" ? 2 : -1;
+        if (m.mode < 0) throw std::runtime_error("net.json mined_rules: unknown mode " + mode);
+        m.w = m.mode == 2 ? r.at("w").get<float>() : 1.0f;
+        out.push_back(m);
+    }
+    return out;
+}
+
+std::vector<float> mined_descriptors(const Table& T, int me, int hole0, int hole1, double strength) {
+    const int hi = std::max(hole0, hole1) >> 2, lo = std::min(hole0, hole1) >> 2;
+    const int64_t to_call = std::max<int64_t>(T.bet - T.contrib[me], 0);
+    int64_t pot = T.dead;
+    int live = 0, others_in = 0, button = 0;
+    bool allin_live = false;
+    for (int j = 0; j < int(T.folded.size()); ++j) {
+        pot += T.contrib[j];
+        if (!T.seated[j]) continue;
+        button = j;  // the button sits last
+        if (T.folded[j]) continue;
+        ++live;
+        allin_live |= T.allin[j] != 0;
+        others_in += j != me && T.contrib[j] == T.bet;
+    }
+    const int st = T.street();
+    const float potf = float(pot), callf = float(to_call);
+    return {float(st),
+            float(me == 0 ? 1 : me == 1 ? 2 : 0),
+            float(me >= 2 ? button - me : -1),
+            float(T.avail[me] + T.contrib[me]) / float(BB),
+            callf / float(BB),
+            potf / float(BB),
+            callf / std::max(potf + callf, 1.0f),
+            float(T.avail[me]) / std::max(potf, 1.0f),
+            float(T.raises),
+            float(T.pre_raises),
+            float(live),
+            float(others_in),
+            float(st == 0 && T.pre_raises == 0 && T.bet == BB && me >= 2),
+            float(allin_live && to_call > 0),
+            float(T.aggressor == me),
+            float(hi),
+            float(lo),
+            float(hi == lo),
+            float((hole0 & 3) == (hole1 & 3)),
+            float(hi - lo),
+            float(strength)};
+}
+
+std::array<int, kMinedNMoves> mined_slots(const Table& T) {
+    const auto L = T.legal();
+    const int A = int(L.size());
+    std::array<int, kMinedNMoves> s{L[0] ? 0 : -1, L[1] ? 1 : -1, -1, -1, L[A - 1] ? A - 1 : -1};
+    for (int a = 2; a < A - 1; ++a)
+        if (L[a]) {
+            if (s[2] < 0) s[2] = a;
+            s[3] = a;
+        }
+    return s;
+}
+
+int apply_mined_rules(const Table& T, int me, int hole0, int hole1, double strength, const std::vector<MinedRule>& rules,
+                      std::vector<float>& p) {
+    if (rules.empty()) return 0;
+    const auto x = mined_descriptors(T, me, hole0, hole1, strength);
+    const auto sl = mined_slots(T);
+    int matched = 0;
+    for (const auto& r : rules) {
+        bool on = true;
+        for (const auto& c : r.when) {
+            const float v = x[c.feature];
+            on = on && (c.op == 0 ? v <= c.value : c.op == 1 ? v > c.value : v == c.value);
+        }
+        if (!on) continue;
+        ++matched;
+        const int s = sl[r.move];
+        if (s < 0) continue;
+        if (r.mode == 1) {
+            never(p, s, -1);
+            continue;
+        }
+        const float w = r.mode == 0 ? 1.0f : r.w;
+        for (size_t a = 0; a < p.size(); ++a) p[a] = (1 - w) * p[a] + (int(a) == s ? w : 0.0f);
+    }
+    return matched;
 }
 
 }  // namespace kestrel

@@ -84,6 +84,9 @@ def ship_config(run_dir, r, out_dir):
     for k in ("play_rules", "family"):
         if r.get(k):
             cfg[k] = r[k]
+    if r.get("mined_rules"):  # a rule file (rule_mine.py): its rules ship in net.json, and Kestrel plays by them
+        keep = ("id", "when", "do", "mode", "w")
+        cfg["mined_rules"] = [{k: x[k] for k in keep if k in x} for x in json.load(open(r["mined_rules"]))["rules"]]
     json.dump(cfg, open(os.path.join(out_dir, "config.json"), "w"), indent=1)
 
 

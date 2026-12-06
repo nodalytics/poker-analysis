@@ -1,5 +1,5 @@
 // Kestrel's play rules (play_rules.hpp) on spots built by hand: purify, the three-way fold, the shove read and the
-// station read, the bluffer read; and the pro's set.
+// station read, the bluffer read; the pro's set; mined rules.
 //   kestrel_play_rules_check
 #include <cmath>
 #include <cstdio>
@@ -174,6 +174,37 @@ int main() {
             apply_play_rules(T, T.actor(), card(10, 0), card(10, 1), q, true);
             check(q[0] == 0.0f && std::fabs(q[1] - 0.6f) < 1e-6, "pro: three-way pot, QQ keeps its move");
         }
+    }
+    {  // mined rules (research mined_rules.py): descriptors, parsing, only / never / mix
+        Table T(stacks, menu, rules);
+        T.step(2);  // UTG raises; UTG+1 to act with 72o
+        const int me = T.actor();
+        const auto x = mined_descriptors(T, me, card(5, 0), card(0, 1), 0.30);
+        check(x[0] == 0 && x[1] == 0 && x[9] == 1 && x[15] == 5 && x[16] == 0 && x[17] == 0 && x[18] == 0 && x[19] == 5,
+              "descriptors: preflop, not a blind, one raise, 72o");
+        check(x[4] > 0 && x[10] == 9 && x[11] == 1 && x[12] == 0 && std::fabs(x[20] - 0.30f) < 1e-6,
+              "descriptors: a raise to call, nine live, one other in, not first in, strength 0.30");
+        const auto sl = mined_slots(T);
+        check(sl[0] == 0 && sl[1] == 1 && sl[2] >= 2 && sl[3] >= sl[2] && sl[4] == A - 1, "slots: fold, call, raises, all in");
+        const auto R = parse_mined_rules(R"([
+            {"id": "a", "when": [["street", "==", 0], ["strength", "<=", 0.45], ["to_call_bb", ">", 1.0]], "do": "call", "mode": "never"},
+            {"id": "b", "when": [["street", ">", 0.5]], "do": "fold", "mode": "only"},
+            {"id": "c", "when": [["pre_raises", "==", 1]], "do": "allin", "mode": "mix", "w": 0.5}])");
+        check(R.size() == 3 && R[0].mode == 1 && R[1].move == 0 && R[2].mode == 2 && R[2].w == 0.5f, "parse three rules");
+        std::vector<float> p(A, 0.0f);
+        p[0] = 0.5f, p[1] = 0.25f, p[2] = 0.25f;
+        const int n = apply_mined_rules(T, me, card(5, 0), card(0, 1), 0.30, R, p);
+        // a: the call's 0.25 spread over fold and the raise in proportion (2/3, 1/3); c: half of everything to all in
+        check(n == 2 && std::fabs(p[0] - 1.0f / 3) < 1e-6 && p[1] == 0.0f && std::fabs(p[2] - 1.0f / 6) < 1e-6 &&
+                  std::fabs(p[A - 1] - 0.5f) < 1e-6,
+              "never call, then mix half to all in; the postflop rule does not match");
+        bool threw = false;
+        try {
+            parse_mined_rules(R"([{"when": [["moon", "<=", 1]], "do": "call", "mode": "only"}])");
+        } catch (const std::exception&) {
+            threw = true;
+        }
+        check(threw, "an unknown descriptor is refused");
     }
     std::printf("%s\n", ok ? "PASS" : "FAIL");
     return ok ? 0 : 1;

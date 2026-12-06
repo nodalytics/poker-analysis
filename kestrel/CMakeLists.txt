@@ -162,6 +162,11 @@ add_test(NAME selftest_pro  # nm51-pro, the pro's way of playing: its network an
          COMMAND kestrel_selftest --vectors ${CMAKE_CURRENT_SOURCE_DIR}/testdata
                  --nine-max ${CMAKE_CURRENT_SOURCE_DIR}/testdata/vectors_nm51-pro.json
                  --model ${KESTREL_DATA}/models/ninemax/nm51-pro --pack ${KESTREL_DATA}/blueprint/pack)
+add_test(NAME selftest_mined  # mined rules (play_rules.hpp) against research's mined_rules.py, on nm51-pro with test rules
+         COMMAND kestrel_selftest --vectors ${CMAKE_CURRENT_SOURCE_DIR}/testdata
+                 --nine-max ${CMAKE_CURRENT_SOURCE_DIR}/testdata/vectors_nm51-pro-mined.json
+                 --model ${KESTREL_DATA}/models/ninemax/nm51-pro --pack ${KESTREL_DATA}/blueprint/pack
+                 --mined ${CMAKE_CURRENT_SOURCE_DIR}/testdata/mined_rules_test.json)
 add_test(NAME selftest_nm25_pro  # nm25-pro, a pro model: its network and the pro's rule set
          COMMAND kestrel_selftest --vectors ${CMAKE_CURRENT_SOURCE_DIR}/testdata
                  --nine-max ${CMAKE_CURRENT_SOURCE_DIR}/testdata/vectors_nm25-pro.json

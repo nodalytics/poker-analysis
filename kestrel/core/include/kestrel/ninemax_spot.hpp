@@ -83,6 +83,7 @@ struct NMAdvice {
     bool bluffer_read = false;  // a fold became a call against an over-bluffer (apply_bluffer_read)
     int field_players = 0;              // a multi-table tournament: the players left in the field (else 0)
     std::vector<double> field_equity;   // and each Kestrel seat's expected prize over the field (in the ladder's money)
+    int mined_rules = 0;  // how many of the model's mined rules matched this spot (play_rules.hpp apply_mined_rules)
     bool shove_read = false;  // the move answers an all-in from a player read as an over-shover (apply_shove_read)
     bool searched = false;  // the advice came from search (a SearchConfig was given and the spot qualifies)
     int samples = 0;

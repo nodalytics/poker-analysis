@@ -48,6 +48,10 @@ def main():
     ap.add_argument("--lib", default=os.path.join(ROOT, "blueprint", "libbp5.so"))
     ap.add_argument("--abs", default=os.path.join(ROOT, "blueprint", "out"))
     ap.add_argument("--out", help="where to write net.bin and net.json (default: beside the model)")
+    ap.add_argument(
+        "--mined",
+        help="test only: vectors with this mined-rule file applied (kestrel_selftest --mined); net.json is unchanged",
+    )
     ap.add_argument("--vectors-out", help="the test-vector file (default: ../kestrel/testdata/vectors_<name>.json)")
     a = ap.parse_args()
     dev = "cpu"
@@ -88,6 +92,7 @@ def main():
         # Kestrel's play rules for it (play_rules.hpp): "pro" for the pro's set (the recipe's play_rules), else standard
         **({"play_rules": cfg["play_rules"]} if cfg.get("play_rules") else {}),
         **({"family": cfg["family"]} if cfg.get("family") else {}),  # a model family (pro); none: standard
+        **({"mined_rules": cfg["mined_rules"]} if cfg.get("mined_rules") else {}),  # mined rules (rule_mine.py)
         # the folder and file name only: net.json ships in public releases, and a full path names the machine's user
         "source": os.path.join(os.path.basename(os.path.dirname(os.path.abspath(a.model))), os.path.basename(a.model)),
     }  # fmt: skip
@@ -95,8 +100,12 @@ def main():
 
     # ---- hands ----
     pro = cfg.get("play_rules") == "pro"
-    if pro:
-        import pro_rules
+    import mined_rules
+    import pro_rules
+
+    # mined rules: the model's own (net.json), or a test set (--mined) for kestrel_selftest --mined
+    mined = tuple(mined_rules.parse(a.mined)) if a.mined else tuple(cfg.get("mined_rules") or ())
+    named = pro_rules.PRO if pro else ("fold_3way",)  # Kestrel's sets: the pro's, or the standard (purify, fold_3way)
     hands = []
     for h in range(a.hands):
         stacks, pay = context(1, P, dev)
@@ -125,12 +134,14 @@ def main():
                 "targets": [int(x) for x in t[0]], "strength": round(float(s), 6), "feat": r6(feat[0]),
                 "logits": r6(lg[0]), "value": round(float(v), 6), "action": act,
             })  # fmt: skip
-            if pro:  # the pro's rule set as play() applies it (purify, then pro_rules.PRO): Kestrel's must match
+            if pro or mined:  # the rule set as play() applies it (purify, the named set, the mined rules): Kestrel's
+                # must match
                 kept = torch.where(p >= 0.05, p, torch.zeros_like(p))
                 pr = torch.where(kept.sum(1, keepdim=True) > 0, kept, p)
                 pr = pr / pr.sum(1, keepdim=True)
                 holes = torch.as_tensor(cd[:, : 2 * P]).view(-1, P, 2)
-                steps[-1]["rules"] = r6(pro_rules.apply(pro_rules.PRO, holes, T, g, i, pr, legal.bool(), menu)[0])
+                rl = named + mined
+                steps[-1]["rules"] = r6(pro_rules.apply(rl, holes, T, g, i, pr, legal.bool(), menu, st=s)[0])
             T.step(g, torch.tensor([act]))
         u = T.payoffs(rk)
         hands.append({

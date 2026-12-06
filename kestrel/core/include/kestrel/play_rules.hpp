@@ -18,6 +18,7 @@
 //   fold_3way_pro  as fold_3way, with the pro's premiums: QQ+ or AK
 // It costs about 0.65 bb/100 against human-like players next to nm51 with the standard set, and fold_3way_pro, like
 // fold_3way, about 98 bb/100 against a table of calling stations (research/results/pro_model, rules/fold3way_off_*).
+#include <string>
 #include <vector>
 
 #include "kestrel/table.hpp"
@@ -81,5 +82,40 @@ inline bool is_bluffer(double open_bet) { return open_bet >= kBluffOpenBet; }
 // after the flop, facing a bet or raise whose last aggressor is flagged in `bluffer` (per seat): with strength of at
 // least kBluffCall, the fold's share goes to the call. Returns whether it changed the move probabilities.
 bool apply_bluffer_read(const Table& T, int me, double strength, const std::vector<char>& bluffer, std::vector<float>& p);
+
+// Mined rules (2026-12-06, research/scripts/rule_mine.py and mined_rules.py): rules a model family found in its own
+// play and kept only after duplicate deals on two seeds, shipped as data in net.json "mined_rules". Each is a
+// conjunction of conditions on the decision's descriptors (kMinedFeatures, computed as mined_rules.describe does) and
+// a move class (kMinedMoves): "only" plays it when legal, "never" removes it and spreads its share in proportion
+// (unchanged if nothing would be left), "mix" moves a share w onto it. Applied after apply_play_rules, in order.
+inline const char* const kMinedFeatures[] = {
+    "street", "blind", "to_button", "stack_bb", "to_call_bb", "pot_bb", "odds", "spr", "raises", "pre_raises", "live",
+    "others_in", "first_in", "facing_allin", "aggressor_me", "hi", "lo", "pair", "suited", "gap", "strength"};
+constexpr int kMinedNFeatures = 21;
+inline const char* const kMinedMoves[] = {"fold", "call", "raise_min", "raise_max", "allin"};
+constexpr int kMinedNMoves = 5;
+
+struct MinedCond {
+    int feature = 0;
+    int op = 0;  // 0 "<=", 1 ">", 2 "=="
+    float value = 0;
+};
+struct MinedRule {
+    std::string id;
+    std::vector<MinedCond> when;
+    int move = 0;
+    int mode = 0;  // 0 only, 1 never, 2 mix
+    float w = 1;
+};
+
+// net.json's "mined_rules" array (as JSON text); throws on an unknown descriptor, operator, move or mode
+std::vector<MinedRule> parse_mined_rules(const std::string& json_text);
+// the descriptors of seat me's decision at T (float, as research computes them)
+std::vector<float> mined_descriptors(const Table& T, int me, int hole0, int hole1, double strength);
+// the slot of each move class at T for the actor, -1 where not legal
+std::array<int, kMinedNMoves> mined_slots(const Table& T);
+// applies the rules in order; returns how many of them matched this decision
+int apply_mined_rules(const Table& T, int me, int hole0, int hole1, double strength, const std::vector<MinedRule>& rules,
+                      std::vector<float>& p);
 
 }  // namespace kestrel

@@ -45,11 +45,11 @@ struct Check {
 }
 
 int main(int argc, char** argv) {
-    std::string vdir, model, pack, nine;
+    std::string vdir, model, pack, nine, mined_path;
     for (int k = 1; k + 1 < argc; k += 2) {
         std::string a = argv[k];
-        (a == "--vectors" ? vdir : a == "--model" ? model : a == "--pack" ? pack : a == "--nine-max" ? nine : vdir) =
-            argv[k + 1];
+        (a == "--vectors" ? vdir : a == "--model" ? model : a == "--pack" ? pack : a == "--nine-max" ? nine
+                                 : a == "--mined" ? mined_path : vdir) = argv[k + 1];
     }
     if (vdir.empty() || model.empty() || pack.empty()) {
         std::fprintf(stderr, "usage: kestrel_selftest --vectors DIR --model MODEL_DIR --pack PACK_DIR\n");
@@ -59,6 +59,13 @@ int main(int argc, char** argv) {
     json V = json::parse(vf);
     Net net(model);
     const NetInfo& info = net.info();
+    // the model's mined rules, or (--mined FILE, a {"rules": [...]} file: research rule_mine.py) a test set in their
+    // place, checked against vectors written with the same file (advisor_vectors.py --mined)
+    std::vector<MinedRule> mined = info.mined;
+    if (!mined_path.empty()) {
+        std::ifstream mf(mined_path);
+        mined = parse_mined_rules(json::parse(mf).at("rules").dump());
+    }
     Menu menu = Menu::named(info.menu);
 
     Check actor{"actor", 0}, street{"street", 0}, legal{"legal", 0}, targets{"targets", 0}, feat{"features", 2e-5, 0, true},
@@ -114,6 +121,7 @@ int main(int argc, char** argv) {
                 auto cd = H["cards"].get<std::vector<int>>();
                 auto p = net.policy(lg, L);
                 apply_play_rules(T, i, cd[2 * i], cd[2 * i + 1], p, info.pro_rules);
+                apply_mined_rules(T, i, cd[2 * i], cd[2 * i + 1], St["strength"].get<double>(), mined, p);
                 auto want = St["rules"].get<std::vector<double>>();
                 for (size_t k = 0; k < want.size(); ++k) rules.cmp(p[k], want[k], w + " slot " + std::to_string(k));
             }
@@ -288,7 +296,10 @@ int main(int argc, char** argv) {
             sp.board.clear();
             for (int k = 0; k < nb[st]; ++k) sp.board.push_back(card_str(deck[d + k]));
             std::string w = "hand " + std::to_string(hand) + " decision " + std::to_string(rdec++);
-            if (info.feat_tourney) apply_play_rules(T, i, hole[i][0], hole[i][1], p, info.pro_rules);  // as ninemax_decide does
+            if (info.feat_tourney) {  // as ninemax_decide does (with the model's own mined rules, as it reads them)
+                apply_play_rules(T, i, hole[i][0], hole[i][1], p, info.pro_rules);
+                apply_mined_rules(T, i, hole[i][0], hole[i][1], strength(info, st, bk[i][st]), info.mined, p);
+            }
             auto adv = ninemax_decide(net, sp);
             rturn.eq(adv.error.empty() && adv.translated == 0, 1, w + " " + adv.error);
             std::vector<double> got(menu.A, 0.0);
@@ -308,7 +319,9 @@ int main(int argc, char** argv) {
                     ones += o.prob == 1.0, fine = fine && (!sa.searched || std::isfinite(o.q));
                     if (sa.ess_fallback) fine = fine && std::fabs(o.prob - (L[o.slot] ? p[o.slot] : 0.0)) < 1e-5;
                 }
-                fine = fine && (!sa.searched || ((ones == 1 || sa.ess_fallback) && sa.ess >= 1 && sa.ess <= 64.0001));
+                // search plays one move, unless it fell back or a mined rule rewrote it after (a mix rule leaves two)
+                fine = fine && (!sa.searched || ((ones == 1 || sa.ess_fallback || sa.mined_rules > 0) && sa.ess >= 1 &&
+                                                 sa.ess <= 64.0001));
                 fine = fine && (!sa.searched || sa.ess_fallback == (sa.ess < sc.min_ess * 64));
                 fallen += sa.ess_fallback;
                 srch.eq(fine, 1, w + " " + sa.error);

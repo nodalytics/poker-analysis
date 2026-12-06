@@ -161,7 +161,9 @@ json models_json(const ServeOptions& o) {
             about += "; plays a poker pro's preflop way (his rule set: big blind defence, button steals, no big-blind "
                      "shoves, three-way pots folded without QQ+/AK)";
         if (nj.is_object() && nj.contains("note") && nj["note"].is_string()) about += " (" + nj["note"].get<std::string>() + ")";
-        a.push_back({{"name", name}, {"game", game}, {"players", 9}, {"seats", seats}, {"available", pack},
+        const int mined = nj.is_object() && nj.contains("mined_rules") && nj["mined_rules"].is_array() ? int(nj["mined_rules"].size()) : 0;
+        if (mined) about += "; plays by " + std::to_string(mined) + " mined rule" + (mined > 1 ? "s" : "");
+        a.push_back({{"name", name}, {"mined_rules", mined}, {"game", game}, {"players", 9}, {"seats", seats}, {"available", pack},
                      {"practice", pack && tourney}, {"about", about}, {"play_rules", pro ? "pro" : "standard"},
                      // the model family (pro: the pro models), from net.json, else from its rule set
                      {"family", nj.is_object() && nj.contains("family") && nj["family"].is_string() ? nj["family"].get<std::string>()
