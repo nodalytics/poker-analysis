@@ -221,7 +221,7 @@ function totals(series) {
   const hands = last.reduce((a, p) => a + p.hands, 0), hours = last.reduce((a, p) => a + p.minutes / 60, 0);
   const newest = series.length ? series[series.length - 1] : null, np = newest ? newest.pts[newest.pts.length - 1] : null;
   return [[`${(hands / 1e9).toFixed(1)} billion`, "hands played in training, all runs"], [`${hours.toFixed(0)} hours`, "of training, all runs"],
-          [`${series.length}`, "runs"], [np ? `${newest.name}: ${(np.hands / 1e9).toFixed(1)} B` : "–", "the newest run, hands so far"]]
+          [`${series.length}`, "runs"], [np ? `${newest.name}: ${(np.hands / 1e9).toFixed(1)} B` : newest ? `${newest.name}: starting` : "–", "the newest run, hands so far"]]
     .map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join("");
 }
 function chart(series, key, title, note) {

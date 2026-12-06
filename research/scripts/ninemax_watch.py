@@ -468,7 +468,9 @@ def main():
         if args.runs:
             return [r for r in args.runs.split(",") if r]
         found = [d for d in glob.glob("blueprint/nm*") if os.path.exists(os.path.join(d, "progress.log"))]
-        return sorted(found, key=lambda d: int(re.sub(r"\D", "", os.path.basename(d)) or 0))  # nm2 before nm10
+        # by the last write to progress.log, so the last run is the one training now. Digits in the name are no order:
+        # "nm45.interrupted-20261124T1300Z" read as 4520261124130 and stayed "the newest run" for weeks.
+        return sorted(found, key=lambda d: os.path.getmtime(os.path.join(d, "progress.log")))
 
     lab = Lab(args.abs, args.lib)
     Recorder(lab, runs, args.out).start()
