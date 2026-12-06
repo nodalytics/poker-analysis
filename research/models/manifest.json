@@ -126,6 +126,18 @@
    "source": "blueprint/nm25 (pipeline/recipes/mtt9-nm25.yaml)",
    "vs_tag_bb100": 31.9
   },
+  "nm25-pro": {
+   "family": "pro",
+   "hands_trained": 4179378176,
+   "minutes_trained": 120.0,
+   "note": "pro family, 2026-12-06: nm25 trained on the pro's six preflop corrections; passed the pro family's gate (compliance 0.90-0.999, +0.0 [-0.5, +0.6] against nm51-pro; results/models/nm25pro_gate.json). Not bundled: kestreld models install from the release",
+   "release": "model-nm25-pro-v1",
+   "sha256": {
+    "avg_fp16.pt": "adddcc840afc448ef66a52d4df22800e5b5c58c47b5a1864619968ae65dc3846",
+    "config.json": "3af85797b5b1e68a61040eaa2646dfa850f3cca0230c0e505a5aa0e5000e2b43"
+   },
+   "source": "blueprint/nm25pro"
+  },
   "nm30": {
    "bytes": 4525921,
    "hands_trained": 2928902144,
@@ -228,6 +240,14 @@
    "name": "mtt9",
    "sha256": "c8483764019460844050dc407c3857bd9ad9a438bb1f3cc3eed34fa3d2e365d9",
    "version": "3"
+  },
+  "model-nm25-pro-v1": {
+   "asset": "nm25-pro-1.tar.gz",
+   "game": "9max-mtt",
+   "gates_passed": true,
+   "name": "nm25-pro",
+   "sha256": "2fb29e41554a5db0bbdb3f275e46923d9d24065f7ff71f931e9130a7b400897d",
+   "version": "1"
   },
   "model-nm46-v1": {
    "asset": "nm46-1.tar.gz",
