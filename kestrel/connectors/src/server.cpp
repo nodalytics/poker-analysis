@@ -162,7 +162,10 @@ json models_json(const ServeOptions& o) {
                      "shoves, three-way pots folded without QQ+/AK)";
         if (nj.is_object() && nj.contains("note") && nj["note"].is_string()) about += " (" + nj["note"].get<std::string>() + ")";
         a.push_back({{"name", name}, {"game", game}, {"players", 9}, {"seats", seats}, {"available", pack},
-                     {"practice", pack && tourney}, {"about", about}, {"play_rules", pro ? "pro" : "standard"}});
+                     {"practice", pack && tourney}, {"about", about}, {"play_rules", pro ? "pro" : "standard"},
+                     // the model family (pro: the pro models), from net.json, else from its rule set
+                     {"family", nj.is_object() && nj.contains("family") && nj["family"].is_string() ? nj["family"].get<std::string>()
+                                : pro ? "pro" : "standard"}});
     }
     return a;
 }

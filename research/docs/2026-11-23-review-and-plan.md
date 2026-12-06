@@ -516,6 +516,14 @@ release gate and was packaged over it (`results/models/nmpro1_gate.json`, `sense
 0.85) and 7/16 poker-sense bands; the failing bands are his rules (button opens 98%, big blind defends 99.6%, small
 blind opens 89%). 1-vs-8 against nm51 (the network alone) −1.5 [−2.1, −0.9], inside the −1 limit.
 
+**The pro model family** (2026-12-06, the user's decision): the pro models are a model family of their own, each a
+standard model trained on his corrections (`mtt9-<base>-pro.yaml`, `family: pro`), with their own champion (nm51-pro,
+`champions["9max-mtt-pro"]`) and gate, set before nm25-pro, nm46-pro and nm17-pro were judged: the sense checks his
+rules decide are left out (4 of the other 9 to pass, the standard share), push/fold agreement without the button
+seat (his steal enters with any two cards), every rule played at least 85% of the time by the network alone, and
+not worse than nm51-pro by more than 1 bb/100 (both networks alone). The skips were chosen after nm51-pro's gate had
+been read; the 85% compliance floor and the champion margin before any of the three new models was measured.
+
 **The three-way fold loses to calling stations.** nm51 with purify only against nm51 with purify and fold_3way, eight
 stations: +131.0 against +33.0, −98.0 [−102.9, −93.2] for the rule (`pro_model/fold3way_check.json`); replicated on
 fresh deals (seed 31, `rules/fold3way_off_seed31.json`): +97.7 [+95.3, +100.1] for dropping it, reg +0.88 [+0.37,

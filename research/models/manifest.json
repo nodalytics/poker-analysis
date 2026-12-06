@@ -1,6 +1,7 @@
 {
  "champions": {
-  "9max-mtt": "nm51"
+  "9max-mtt": "nm51",
+  "9max-mtt-pro": "nm51-pro"
  },
  "headsup_pack": {
   "archive_sha256": "d0547d3f4948976a267f41f6e42b03a662282ded7225869b1ba0fda4b057572a",
@@ -191,6 +192,7 @@
   },
   "nm51-pro": {
    "bytes": 4516705,
+   "family": "pro",
    "hands_trained": 5826396160,
    "minutes_trained": 120.0,
    "note": "an option, 2026-12-06: nm51 trained on the pro's six preflop corrections (pro_model_data.py), played with his rule set (net.json play_rules pro); released over a failed gate, whose bands are the spots his rules change (results/models/nmpro1_gate.json)",

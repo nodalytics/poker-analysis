@@ -87,6 +87,7 @@ def main():
         "pre_strength": r6(dealer.pre_strength.tolist()),
         # Kestrel's play rules for it (play_rules.hpp): "pro" for the pro's set (the recipe's play_rules), else standard
         **({"play_rules": cfg["play_rules"]} if cfg.get("play_rules") else {}),
+        **({"family": cfg["family"]} if cfg.get("family") else {}),  # a model family (pro); none: standard
         # the folder and file name only: net.json ships in public releases, and a full path names the machine's user
         "source": os.path.join(os.path.basename(os.path.dirname(os.path.abspath(a.model))), os.path.basename(a.model)),
     }  # fmt: skip
